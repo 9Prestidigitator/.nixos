@@ -9,7 +9,7 @@
         spicetify.enable = false;
         neovim.enable = false;
         # Might explore more interesting kde ricing later
-        # kde.enable = false;
+        kde.enable = false;
       };
     };
 
