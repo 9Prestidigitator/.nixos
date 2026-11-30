@@ -1,7 +1,10 @@
 {
+  inputs,
+  reaperFlake,
   reaperGeneral,
   reaperAppearance,
   reaperMouse,
+  reaperEditingBehavior,
   ...
 }: {
   programs.reaper = {
@@ -10,11 +13,43 @@
         startupSettings = {
           openProjectOnStartup = reaperGeneral.openProjectOnStartup.prompt;
           createNewProjectTabWhenOpeningMedia = true;
+          skipAnimation = false;
+          showSplashScreenOnStartup = true;
+        };
+
+        advancedUiSystemTweaks = {
+          customSplashScreenImage = "${reaperFlake}/docs/assets/logo.png";
+          roundedMacosButtons = true;
+          useLargerListViewMarginsOnBigSur = true;
+          mainWindowFullscreenButtonUsesReaperNativeFullscreen = false;
+          allowRetinaDrawing = true;
+          allowMacosDarkMode = true;
         };
 
         undo = {
           maximumUndoMemory = 512;
           saveHistoryWithProjectFiles = true;
+        };
+
+        keyboardMultitouch.multitouch = {
+          swipe = {
+            enable = true;
+            suppressInertia = false;
+            reverse = false;
+            gearing = 0.5;
+          };
+          zoom = {
+            enable = true;
+            suppressInertia = true;
+            reverse = false;
+            gearing = 0.5;
+          };
+
+          reverseVerticalScroll = false;
+          reverseHorizontalScroll = true;
+
+          ignoreNewGestureAfterGestureMilliseconds = 100;
+          ignoreScrollAfterGestureMilliseconds = 100;
         };
       };
 
@@ -26,19 +61,19 @@
 
       project = {
         trackSendDefaults = {
-          trackVolumeFaderGain = -10.0;
+          # trackVolumeFaderGain = -10.0;
           mainParentSend = true;
+          showInMixer = true;
         };
 
         backups = {
           whenSaving = {
-            preservePreviousVersionAsRppBak = false;
-            preserveAllPreviousVersionsInOneRppBak = false;
-            preservePreviouslySavedVersionOfProjectAsRppBak = {
+            preservePreviouslySavedVersionOfProjectAsProjectRppBak = false;
+            preserveAllPreviouslySavedVersionsOfProjectInOneLargeProjectRppBak = false;
+            preservePreviouslySavedVersionsOfProjectAsProjectTimestampRppBak = {
               enable = true;
-              saveTimestampedBackupsToProjectBackupsSubdirectory = true;
-
-              limitAutoSavedBackupsToMostRecent = {
+              saveTimestampedBackupsToBackupsProjectSubdirectory = true;
+              limitBackupsToMostRecent = {
                 enable = true;
                 count = 50;
                 unit = "copies";
@@ -49,7 +84,7 @@
           autoSave = {
             autoSaveToTimestampedFileInProjectDirectory = {
               enable = true;
-              saveBackupsToProjectAutoSavesSubdirectory = true;
+              saveAutoSavedProjectBackupsToAutoSavesProjectSubdirectory = true;
 
               limitAutoSavedBackupsToMostRecent = {
                 enable = true;
@@ -60,7 +95,7 @@
 
             autoSaveUnsavedProjectsToTemporaryFile = true;
             autoSaveInterval = {
-              minutes = 10;
+              minutes = 5;
               mode = "whenNotRecording";
             };
           };
@@ -117,9 +152,37 @@
               (set contexts.midiPianoRoll.leftClick modifiers.none (mouse 4))
             ];
         };
+        midiEditor = {
+          oneMidiEditorPer = reaperEditingBehavior.midiEditorPer.project;
+          behaviorForOpenItemsInBuiltInMidiEditor = reaperEditingBehavior.openItemsInBuiltInMidiEditor.openAllSelectedMidiItems;
+          whenUsingOneMidiEditorPerProject = {
+            activeMidiItemFollowsSelectionChangesInArrangeView = {
+              enable = true;
+              type = reaperEditingBehavior.arrangeSelection.mediaItem;
+            };
+            selectionIsLinkedToVisibility = true;
+            selectionIsLinkedToEditability = true;
+            closeEditorWhenTheActiveItemIsDeletedInTheArrangeView = false;
+          };
+          avoid = {
+            settingItemsOnOtherTracksEditable = true;
+            settingItemsOnNonPlayingLanesVisible = true;
+          };
+          doubleClickOutsideTheBoundsOfAnyMediaItemToExtendTheNearestMedia = false;
+        };
       };
 
-      plugIns.reascript.python.enable = true;
+      plugIns = {
+        vst.searchPaths = [
+          "/run/current-system/sw/Library/Audio/Plug-Ins/VST"
+          "/run/current-system/sw/Library/Audio/Plug-Ins/VST3"
+        ];
+        clap.searchPaths = ["/run/current-system/sw/Library/Audio/Plug-Ins/clap"];
+        reascript.python.enable = true;
+      };
     };
+    windows.transport.centerTransportControls = true;
+
+    ini.files."reaper-themeconfig.ini"."Reapertips Theme".__coloradjust = "1.00000000 -31 -15 0 256 192";
   };
 }

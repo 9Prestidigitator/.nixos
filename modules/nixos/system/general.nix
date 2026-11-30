@@ -6,7 +6,7 @@
     ...
   }: {
     config = {
-      boot.kernelPackages = lib.mkDefault pkgs.linuxKernel.packages.linux_7_1;
+      boot.kernelPackages = lib.mkDefault pkgs.linuxPackages_latest;
 
       time.timeZone = "US/Eastern";
       i18n.defaultLocale = "en_US.UTF-8";
@@ -26,6 +26,7 @@
         polkit.enable = true;
         rtkit.enable = true;
       };
+      hardware.uinput.enable = true;
 
       environment.systemPackages = with pkgs; [dbus];
       services = {

@@ -1,16 +1,16 @@
-{pkgs, ...}: {
+{pkgs, lib, ...}: {
   programs.noctalia.settings = {
     bar = {
       order = ["default"];
       default = {
-        auto_hide = true;
-        layer = "overlay";
+        smart_auto_hide = true;
+        layer = "auto";
         scale = 1;
-        background_opacity = 1;
+        background_opacity = lib.mkDefault 1;
         thickness = 34;
         padding = 14;
 
-        start = ["taskbar"];
+        start = lib.mkDefault ["taskbar" "cat"];
         center = ["control-center"];
         end = [
           "tray"
@@ -23,9 +23,10 @@
           "date"
         ];
 
+        panel_overlap = 0;
         margin_edge = 0;
-        margin_ends = 0;
-        radius = 0;
+        margin_ends = lib.mkDefault 180;
+        radius = lib.mkDefault 60;
 
         widget_spacing = 8;
         reserve_space = false;
@@ -55,6 +56,11 @@
       control-center = {
         scale = 1.5;
         custom_image = "${pkgs.nixos-icons}/share/icons/hicolor/128x128/apps/nix-snowflake-white.png";
+      };
+      cat = {
+        cat_color = "#FFFFFF";
+        cat_color_mode = "custom";
+        type = "dotnetrob/cat:cat";
       };
     };
   };

@@ -1,4 +1,5 @@
 {
+  lib,
   config,
   osConfig,
   ...
@@ -11,10 +12,11 @@ in {
   programs.noctalia.settings = {
     shell = {
       launch_apps_as_systemd_services = true;
+      settings_window_translucent = true;
 
-      niri_overview_type_to_launch_enabled = false;
       screen_time_enabled = true;
       polkit_agent = true;
+      popup_shadows = lib.mkDefault false;
 
       # font_family = "Noto Sans";
       animation.speed = 1.50;
@@ -26,7 +28,7 @@ in {
         launcher_compact = true;
         open_near_click_launcher = true;
         session_placement = "centered";
-        transparency_mode = "glass";
+        transparency_mode = lib.mkDefault "glass";
       };
 
       shadow.direction = "center";
@@ -41,7 +43,7 @@ in {
         {type = "notification";}
         {type = "clipboard";}
         {type = "noctalia/screen_recorder:toggle";}
-        {type = "power_profile";}
+        {type = "8bury/lid-guard:lid-guard-toggle";}
       ];
     };
 
@@ -49,31 +51,6 @@ in {
     calendar.enabled = true;
     weather.auto_locate = true;
     location.auto_locate = true;
-
-    dock = {
-      enabled = true;
-      auto_hide = true;
-      icon_size = 35;
-      item_spacing = 0;
-      show_dots = true;
-
-      magnification_scale = 1.3;
-      radius = 30;
-      padding = 4;
-      margin_edge = 7;
-      reserve_space = false;
-
-      launcher_icon = "grid-dots";
-      launcher_position = "start";
-
-      pinned = [
-        "kitty"
-        "files"
-        "Brave Web Browser"
-        "Bitwig Studio"
-        "REAPER"
-      ];
-    };
 
     idle = {
       behavior_order = ["lock" "screen-off" "suspend"];
@@ -98,7 +75,9 @@ in {
 
     notification = {
       layer = "overlay";
-      position = "bottom_right";
+      position = "top_right";
+      offset_x = 30;
+      offset_y = 40;
     };
 
     osd = {
@@ -107,12 +86,15 @@ in {
       # background_opacity = 0.4;
     };
 
-    # theme = {
-    #   source = "community";
-    #   community_palette = "GitHub Dark";
-    # };
+    theme.templates = {
+      enable_builtin_templates = false;
+      enable_community_templates = false;
+    };
 
-    wallpaper.transition_on_startup = true;
+    wallpaper = {
+      directory = "${config.home.homeDirectory}/Pictures/Wallpapers";
+      transition_on_startup = true;
+    };
 
     brightness.enable_ddcutil = true;
   };

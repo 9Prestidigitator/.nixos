@@ -1,4 +1,11 @@
 {
+  pkgs,
+  lib,
+  config,
+  osConfig,
+  options,
+  ...
+}: {
   programs.plasma = {
     panels = [
       {
@@ -11,15 +18,24 @@
         opacity = "adaptive";
         floating = true;
         widgets = [
+          # {
+          #   iconTasks = {
+          #     launchers = [];
+          #     behavior = {
+          #       grouping.method = "none";
+          #       showTasks = {
+          #         onlyInCurrentDesktop = true;
+          #         onlyInCurrentScreen = true;
+          #       };
+          #     };
+          #   };
+          # }
           {
-            iconTasks = {
-              launchers = [];
-              behavior = {
-                grouping.method = "none";
-                showTasks = {
-                  onlyInCurrentDesktop = true;
-                  onlyInCurrentScreen = true;
-                };
+            pager = {
+              general = {
+                showApplicationIconsOnWindowOutlines = true;
+                navigationWrapsAround = true;
+                showOnlyCurrentScreen = true;
               };
             };
           }
@@ -75,19 +91,31 @@
         height = 50;
         lengthMode = "fit";
         hiding = "dodgewindows";
-        opacity = "adaptive";
+        opacity = "translucent";
         floating = true;
 
         widgets = [
           {
             iconTasks = {
-              launchers = [
-                "applications:kitty.desktop"
-                "applications:org.kde.dolphin.desktop"
-                "applications:brave-browser.desktop"
-                "applications:steam.desktop"
-                "applications:cockos-reaper.desktop"
-              ];
+              launchers =
+                lib.optional (options ? desktop.terminal.name
+                  && config.desktop.terminal.name
+                  != null)
+                "applications:${config.desktop.terminal.desktop}.desktop"
+                ++ lib.optional (options ? desktop.explorer.name
+                  && config.desktop.explorer.name
+                  != null)
+                "applications:${config.desktop.explorer.desktop}.desktop"
+                ++ lib.optional (options ? desktop.browser.name
+                  && config.desktop.browser.name
+                  != null)
+                "applications:${config.desktop.browser.desktop}.desktop"
+                ++ lib.optional (options ? programs.reaper.enable && config.programs.reaper.enable) "applications:cockos-reaper.desktop"
+                ++ lib.optional (lib.elem pkgs.obsidian osConfig.environment.systemPackages) "md.obsidian.Obsidian.desktop"
+                ++ lib.optional osConfig.programs.steam.enable "applications:steam.desktop"
+                ++ lib.optional (options ? programs.nixcord.enable && config.programs.nixcord.enable) "applications:discord.desktop"
+                ++ lib.optional (lib.elem pkgs.signal-desktop osConfig.environment.systemPackages) "applications:signal.desktop"
+                ++ lib.optional (options ? programs.spicetify && config.programs.spicetify.enable) "applications:spotify.desktop";
 
               appearance = {
                 fill = false;
@@ -99,7 +127,10 @@
                 sortingMethod = "manually";
                 minimizeActiveTaskOnClick = true;
                 middleClickAction = "newInstance";
-                grouping.method = "byProgramName";
+                grouping = {
+                  method = "byProgramName";
+                  clickAction = "showTooltips";
+                };
                 showTasks = {
                   onlyInCurrentDesktop = false;
                   onlyInCurrentScreen = false;

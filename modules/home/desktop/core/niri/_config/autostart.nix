@@ -73,7 +73,7 @@ in {
               at-startup = true;
             }
             {
-              app-id = "Spotify";
+              app-id = "spotify";
               at-startup = true;
             }
           ];
@@ -83,7 +83,7 @@ in {
         {
           matches = [
             {
-              app-id = "obsidian";
+              app-id = "md.obsidian.Obsidian";
               at-startup = true;
             }
           ];

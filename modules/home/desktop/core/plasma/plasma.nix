@@ -4,5 +4,10 @@
       inputs.plasma-manager.homeModules.plasma-manager
       (inputs.import-tree ./_config)
     ];
+
+    programs.plasma = {
+      enable = true;
+      # overrideConfig = true;
+    };
   };
 }

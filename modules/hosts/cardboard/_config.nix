@@ -1,39 +1,47 @@
-{
+{pkgs, ...}: {
   host.name = "cardboard";
 
   home-manager.users = {
     max = {self, ...}: {
-      imports = with self; [
-        userModules.max.homeModule
+      imports = with self.homeModules; [
+        self.userModules.max.homeModule
 
-        homeModules.plasma
+        plasma
 
-        homeModules.essentials
-        homeModules.terminal-tools
-        homeModules.neovim
-        homeModules.mpv
-        homeModules.spotify
-        homeModules.bluetooth
+        fish
+        neovim
+        fastfetch
 
-        homeModules.stylix
+        ghostty
+        dolphin
+        brave
+        mpv
+        spotify
+        bluetooth
+
+        stylix
       ];
     };
 
     guest = {self, ...}: {
-      imports = with self; [
-        userModules.guest.homeModule
+      imports = with self.homeModules; [
+        self.userModules.guest.homeModule
 
-        homeModules.plasma
+        plasma
 
-        homeModules.essentials
-        homeModules.terminal-tools
-        homeModules.neovim
-        homeModules.mpv
-        homeModules.spotify
-        homeModules.discord
-        homeModules.bluetooth
+        bash
+        neovim
+        fastfetch
 
-        homeModules.stylix
+        ghostty
+        dolphin
+        brave
+        mpv
+        spotify
+        discord
+        bluetooth
+
+        stylix
       ];
     };
   };
@@ -44,6 +52,7 @@
   powerManagement.cpuFreqGovernor = "performance";
 
   services.uxplay.dynamicFirewall = false;
+  environment.systemPackages = [pkgs.kdePackages.plasma-bigscreen];
 
   system.stateVersion = "25.11";
   home-manager.sharedModules = [{home.stateVersion = "25.11";}];

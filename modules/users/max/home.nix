@@ -52,6 +52,11 @@
       };
     };
 
+    xdg.userDirs = {
+      enable = true;
+      createDirectories = true;
+    };
+
     persist.directories = [
       "notes"
 
@@ -59,7 +64,6 @@
 
       ".config/sops"
       ".config/chromium"
-      ".local/share/keyrings"
     ];
 
     home.activation.ensureNotesDir = lib.hm.dag.entryAfter ["writeBoundary"] ''mkdir -p "$HOME/notes"'';

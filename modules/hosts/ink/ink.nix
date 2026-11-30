@@ -4,40 +4,44 @@
   ...
 }: {
   flake.nixosConfigurations.ink = myLib.mkNixosHost {
-    modules = with self; [
-      userModules.max.nixosModule
+    modules = with self.nixosModules; [
+      self.userModules.max.nixosModule
 
-      nixosModules.plasma
+      plasma
 
-      nixosModules.essentials
-      nixosModules.brave-browser
-      nixosModules.music-production
-      nixosModules.design
-      nixosModules.gaming
-      nixosModules.media
-      nixosModules.video-editing
-      nixosModules.communications
-      nixosModules.virtualisation
-      nixosModules.ai
+      plasma-path-fix
 
-      nixosModules.mullvad
-      nixosModules.syncthing
-      nixosModules.keyd
-      nixosModules.wine
-      nixosModules.localsend
+      chromium
+      music-production
+      design
+      gaming
+      media
+      video-editing
+      communications
+      virtualisation
+      sunshine-moonlight
+      ai
 
-      nixosModules.sops
-      nixosModules.stylix
-      nixosModules.home-manager
-      nixosModules.nix
+      gnome-keyring
+      syncthing
+      localsend
+      mullvad
+      flatpak
+      keyd
+      wine
 
-      nixosModules.terminal-tools
-      nixosModules.fonts
-      nixosModules.tablet
-      nixosModules.bluetooth
-      nixosModules.grub
-      nixosModules.nvidia
-      nixosModules.system-general
+      sops
+      stylix
+      home-manager
+      nix
+
+      terminal-tools
+      fonts
+      tablet
+      bluetooth
+      grub
+      nvidia
+      system-general
 
       ./_config.nix
       ./_fs.nix

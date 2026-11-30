@@ -4,34 +4,36 @@
   ...
 }: {
   flake.nixosConfigurations.book = myLib.mkNixosHost {
-    modules = with self; [
-      userModules.max.nixosModule
+    modules = with self.nixosModules; [
+      self.userModules.max.nixosModule
 
-      nixosModules.noctalia-greeter
-      nixosModules.noctalia
-      nixosModules.niri
+      noctalia-greeter
+      noctalia
+      niri
 
-      nixosModules.essentials
-      nixosModules.brave-browser
-      nixosModules.mullvad
+      chromium
+      mullvad
+      sunshine-moonlight
 
-      nixosModules.surface-build-machine
-      nixosModules.ink-build-machine
-      nixosModules.stylix
-      nixosModules.btrfs-rollback
-      nixosModules.preservation
-      nixosModules.home-manager
-      nixosModules.nix
+      gnome-keyring
 
-      nixosModules.terminal-tools
-      nixosModules.fonts
-      nixosModules.bluetooth
-      nixosModules.grub
-      nixosModules.chromebook-treeya
-      nixosModules.system-general
+      ink-build-machine
+      surface-build-machine
+      stylix
+      btrfs-rollback
+      preservation
+      home-manager
+      nix
 
-      inputs.disko.nixosModules.disko
-      diskoConfigurations.book
+      terminal-tools
+      fonts
+      bluetooth
+      grub
+      chromebook-treeya
+      system-general
+
+      self.inputs.disko.nixosModules.disko
+      self.diskoConfigurations.book
       ./_config.nix
       ./_hardware.nix
     ];

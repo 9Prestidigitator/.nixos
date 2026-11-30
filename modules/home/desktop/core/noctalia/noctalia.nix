@@ -1,9 +1,10 @@
 {inputs, ...}: {
   flake.homeModules.noctalia = {
     imports = [
-      inputs.noctalia.homeModules.default
       (inputs.import-tree ./_config)
+      inputs.noctalia.homeModules.default
     ];
+    disabledModules = ["programs/noctalia"];
 
     programs.noctalia = {
       enable = true;

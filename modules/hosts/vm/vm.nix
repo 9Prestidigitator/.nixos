@@ -4,29 +4,32 @@
   ...
 }: {
   flake.nixosConfigurations.vm = myLib.mkNixosHost {
-    modules = with self; [
-      userModules.max.nixosModule
+    modules = with self.nixosModules; [
+      self.userModules.max.nixosModule
 
-      nixosModules.plasma
+      plasma
 
-      nixosModules.essentials
-      nixosModules.brave-browser
-      nixosModules.communications
+      chromium
+      communications
+      sunshine-moonlight
 
-      nixosModules.ink-build-machine
-      nixosModules.stylix
-      nixosModules.preservation
-      nixosModules.home-manager
-      nixosModules.nix
+      kde-wallet
 
-      nixosModules.terminal-tools
-      nixosModules.fonts
-      nixosModules.bluetooth
-      nixosModules.grub
-      nixosModules.system-general
+      ink-build-machine
+      stylix
+      preservation
+      home-manager
+      nix
 
-      inputs.disko.nixosModules.disko
-      diskoConfigurations.vm
+      terminal-tools
+      flatpak
+      fonts
+      bluetooth
+      grub
+      system-general
+
+      self.inputs.disko.nixosModules.disko
+      self.diskoConfigurations.vm
       ./_config.nix
       ./_hardware.nix
     ];

@@ -4,49 +4,51 @@
   ...
 }: {
   flake.nixosConfigurations.papyr = myLib.mkNixosHost {
-    modules = with self; [
-      userModules.max.nixosModule
+    modules = with self.nixosModules; [
+      self.userModules.max.nixosModule
 
-      nixosModules.noctalia-greeter
-      nixosModules.noctalia
-      nixosModules.niri
+      noctalia-greeter
+      noctalia
+      niri
 
-      nixosModules.essentials
-      nixosModules.brave-browser
-      nixosModules.music-production
-      nixosModules.design
-      nixosModules.gaming
-      nixosModules.media
-      nixosModules.communications
-      nixosModules.virtualisation
-      nixosModules.ai
+      chromium
+      music-production
+      design
+      gaming
+      media
+      communications
+      virtualisation
+      sunshine-moonlight
+      ai
 
-      nixosModules.mullvad
-      nixosModules.syncthing
-      nixosModules.wine
-      nixosModules.wg0
-      nixosModules.uxplay
-      nixosModules.localsend
-      nixosModules.fprintd
+      gnome-keyring
+      syncthing
+      localsend
+      mullvad
+      uxplay
+      flatpak
+      fprintd
+      wine
+      wg0
 
-      nixosModules.ink-build-machine
-      nixosModules.stylix
-      nixosModules.btrfs-rollback
-      nixosModules.preservation
-      nixosModules.home-manager
-      nixosModules.nix
+      ink-build-machine
+      stylix
+      btrfs-rollback
+      preservation
+      home-manager
+      nix
 
-      nixosModules.terminal-tools
-      nixosModules.tablet
-      nixosModules.fonts
-      nixosModules.keyd
-      nixosModules.bluetooth
-      nixosModules.grub
-      nixosModules.intel
-      nixosModules.system-general
+      terminal-tools
+      tablet
+      fonts
+      keyd
+      bluetooth
+      grub
+      intel
+      system-general
 
-      inputs.disko.nixosModules.disko
-      diskoConfigurations.papyr
+      self.inputs.disko.nixosModules.disko
+      self.diskoConfigurations.papyr
       ./_config.nix
       ./_hardware.nix
     ];

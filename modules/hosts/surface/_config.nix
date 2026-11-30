@@ -2,15 +2,20 @@
   host.name = "surface";
 
   home-manager.users.max = {self, ...}: {
-    imports = with self; [
-      userModules.max.homeModule
+    imports = with self.homeModules; [
+      self.userModules.max.homeModule
 
-      homeModules.gnome
+      gnome
 
-      homeModules.neovim
-      homeModules.terminal-tools
+      bash
+      neovim
+      fastfetch
 
-      homeModules.stylix
+      kitty
+      librewolf
+      nautilus
+
+      stylix
     ];
   };
 

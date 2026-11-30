@@ -6,24 +6,28 @@
     config,
     ...
   }: {
-    imports = with self; [
-      userModules.max.homeModule
+    imports = with self.homeModules; [
+      self.userModules.max.homeModule
 
-      homeModules.plasma
+      plasma
 
-      homeModules.neovim
-      homeModules.terminal-tools
-      homeModules.mpd
-      homeModules.bluetooth
+      fish
+      neovim
+      direnv
+      fastfetch
+      mpd
+      bluetooth
 
-      homeModules.stylix
+      stylix
 
-      homeModules.essentials
-      homeModules.steam
-      homeModules.reaper
-      homeModules.mpv
-      homeModules.spotify
-      homeModules.discord
+      ghostty
+      dolphin
+      brave
+      steam
+      reaper
+      mpv
+      spotify
+      discord
     ];
 
     programs.ssh.settings = {

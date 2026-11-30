@@ -12,25 +12,47 @@
 
     environment.systemPackages = with pkgs; [
       bashInteractive
+
       self.packages.${system}.tmux
       btop
+
       vim
       lazygit
-      ripgrep
+      yazi
+
       fd
       fzf
-      tree
-      yazi
-      fd
-      delta
-      calc
       just
+      ripgrep
+      nix-search-tv
+      delta
+      tree
+      calc
       wget
+
+      ghostty.terminfo
+      kitty.terminfo
+
       zip
       unrar
       unzip
+
       cryptsetup
       gptfdisk
+      usbutils
+      pciutils
+      ncdu
+
+      brotli
+      ntfs3g
+      gvfs
+      p7zip
+      parted
+
+      zenity
+      pkg-config
+      steam-run
+      appimage-run
     ];
 
     persist = {

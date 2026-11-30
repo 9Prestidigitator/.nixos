@@ -1,19 +1,32 @@
 {
+  config,
+  lib,
+  options,
+  ...
+}: let
+  terminalCommand = title: command:
+    if config.desktop.terminal.name == "ghostty" then "ghostty --title=${title} -e ${command}"
+    else if config.desktop.terminal.name == "kitty" then "kitty --title ${title} -e ${command}"
+    else "${config.desktop.terminal.name} -e ${command}";
+in {
   programs.plasma = {
     krunner.shortcuts.launch = "Meta+Space";
 
-    hotkeys.commands = {
-      "launch-terminal" = {
-        name = "Launch terminal";
-        key = "Meta+Return";
-        command = "kitty";
+    hotkeys.commands =
+      {
+        "launch-monitor" = {
+          name = "btop";
+          key = "Ctrl+Shift+Esc";
+          command = terminalCommand "btop" "btop";
+        };
+      }
+      // lib.optionalAttrs (options ? desktop.terminal.name && config.desktop.terminal.name != null) {
+        "launch-terminal" = {
+          name = "Launch terminal";
+          key = "Meta+Return";
+          command = "${config.desktop.terminal.name}";
+        };
       };
-      "launch-monitor" = {
-        name = "btop";
-        key = "Ctrl+Shift+Esc";
-        command = "kitty --title btop -e btop";
-      };
-    };
 
     shortcuts = {
       ksmserver = {

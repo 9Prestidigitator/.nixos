@@ -15,6 +15,7 @@
       # plugins
       gvst
       neural-amp-modeler-lv2
+      tone3000
       rubberband-lv2
       js-inflator
       amplocker
@@ -24,22 +25,24 @@
       neuralnote
       pianoteq-trial
       auburn-sounds-free
-      chow-tape-model
-      melissa
+      # melissa
       spice-oss
       pulse-visualizer
       minimeters
+      ildaeil
       ultimate-vocal-remover-gui
+      serum2-bin
+      dexed
+      guitar-pro8
 
       carla
-      ildaeil
+      inputs.nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.chow-tape-model
       lsp-plugins
       x42-avldrums
       x42-plugins
       x42-gmsynth
       wolf-shaper
       drumgizmo
-      ripplerx
       drumkv1
       guitarix
       gxplugins-lv2
@@ -47,31 +50,48 @@
       surge-xt
       helm
       bespokesynth
+      ysfx
+      vcv-rack
+      vital
 
       # Utilities
       musescore
       paulxstretch
-      papu
       easyeffects
       qjackctl
+      qpwgraph
 
       # hardware
       elektroid
       overwitch
+
+      glib-networking
     ];
 
-    persist.userDirs = [
-      ".vst"
-      ".vst3"
-      ".clap"
-      ".lv2"
-      ".BitwigStudio"
-      ".config/REAPER"
-      ".config/yabridgectl"
-      ".config/MuseScore"
-      ".config/overwitch"
-      ".config/falkTX"
-      "Audio Assault"
+    nixpkgs.overlays = [
+      inputs.audio-nix.overlays.default
+      inputs.maxpkgs.overlays.default
     ];
+
+    persist = {
+      userDirs = [
+        ".vst"
+        ".vst3"
+        ".clap"
+        ".lv2"
+        ".config/falkTX"
+        ".config/lsp-plugins"
+        ".config/MuseScore"
+        ".config/TONE3000"
+        ".config/overwitch"
+        ".config/REAPER"
+        ".config/rncbc.org"
+        ".config/yabridgectl"
+        ".local/state/Serum2"
+        ".BitwigStudio"
+        "Audio Assault"
+      ];
+      userFiles = [".config/Serum2Prefs.json"];
+    };
   };
 }

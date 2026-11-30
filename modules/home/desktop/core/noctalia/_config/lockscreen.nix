@@ -40,6 +40,8 @@ in {
     lockscreen = {
       blur_intensity = 1;
       blurred_desktop = true;
+      transition = ["fade"];
+      transition_duration = 100;
     };
 
     lockscreen_widgets = {
@@ -60,20 +62,21 @@ in {
 
       widget = {
         "lockscreen-login-box@${primaryMonitor.name}" = {
-          box_height = 65;
-          box_width = 300;
+          # box_height = 65;
+          # box_width = 300;
           cx = primaryMonitor.logicalWidth / 2;
           cy = primaryMonitor.logicalHeight / 3 * 2;
           output = primaryMonitor.name;
           rotation = 0;
           type = "login_box";
           settings = {
+            show_session_buttons = false;
+            show_login_button = false;
             background_color = "surface_variant";
             background_opacity = 0;
-            background_radius = 35;
+            # background_radius = 35;
             input_opacity = 0.5;
             input_radius = 30;
-            show_login_button = true;
           };
         };
 
@@ -124,21 +127,6 @@ in {
             background = false;
             image_path = "${pkgs.nixos-icons}/share/icons/hicolor/256x256/apps/nix-snowflake-white.png";
             opacity = 1.0;
-          };
-        };
-
-        lockscreen-widget-0000000000000004 = {
-          box_height = 64;
-          box_width = 160;
-          cx = primaryMonitor.logicalWidth / 2;
-          cy = primaryMonitor.logicalHeight * 0.55;
-          output = primaryMonitor.name;
-          rotation = 0.0;
-          type = "media_player";
-          settings = {
-            background = false;
-            hide_when_no_media = true;
-            layout = "horizontal";
           };
         };
       };
