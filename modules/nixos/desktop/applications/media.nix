@@ -18,8 +18,8 @@
       easytag
       mpv
       imv
-      makemkv
-      # handbrake
+      # makemkv
+      handbrake
       ffmpeg
       rmpc
       cava
