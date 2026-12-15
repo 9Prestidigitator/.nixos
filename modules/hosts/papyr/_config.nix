@@ -19,7 +19,6 @@
 
       ghostty
       nautilus
-      brave
       steam
       reaper
       mpv

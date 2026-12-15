@@ -11,7 +11,7 @@
       noctalia
       niri
 
-      chromium
+      brave
       music-production
       design
       gaming
