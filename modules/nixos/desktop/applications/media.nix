@@ -18,7 +18,7 @@
       easytag
       mpv
       imv
-      # makemkv
+      makemkv
       handbrake
       ffmpeg
       rmpc

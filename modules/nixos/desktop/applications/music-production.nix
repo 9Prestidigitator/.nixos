@@ -15,7 +15,7 @@
       # plugins
       gvst
       neural-amp-modeler-lv2
-      tone3000
+      tone3000-bin
       rubberband-lv2
       js-inflator
       amplocker
