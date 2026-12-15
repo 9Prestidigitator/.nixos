@@ -1228,11 +1228,11 @@
         "wdl": "wdl"
       },
       "locked": {
-        "lastModified": 1797206449,
-        "narHash": "sha256-FmVsuEjfU6+HZTLCBdgfSYBaMS9b/m2bslSDUYEHf98=",
+        "lastModified": 1797320785,
+        "narHash": "sha256-Ny5H7qEYWNwjiShE2jasKMsFLZwQxyjUx+6iDAdJpdI=",
         "owner": "9Prestidigitator",
         "repo": "reaper-flake",
-        "rev": "28049bb06a6a5d76aa1ee166006c92d71d1341f5",
+        "rev": "6cf50cc3c847d183f36f43286c67ea6c28b83aac",
         "type": "github"
       },
       "original": {
@@ -1748,11 +1748,11 @@
     "wdl": {
       "flake": false,
       "locked": {
-        "lastModified": 1797203603,
-        "narHash": "sha256-5HDiWjRs8Y8qhLfiRTpOB+NZFXM1dyqp7xPf4OxZOWY=",
+        "lastModified": 1797299716,
+        "narHash": "sha256-CIIz2johCgoUoazI7HRWi4yFwTLzpiR12hFZmIeSYLc=",
         "owner": "justinfrankel",
         "repo": "WDL",
-        "rev": "d63ce9e6d13aa1a21bd6f75e503b9457cda8d5d4",
+        "rev": "b94c30526288e0024ba6d56652ae40f579880b8d",
         "type": "github"
       },
       "original": {
