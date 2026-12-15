@@ -1,15 +1,19 @@
 {
-  flake.nixosModules.brave = {pkgs, ...}: {
+  flake.nixosModules.brave = {
+    config,
+    lib,
+    pkgs,
+    ...
+  }: {
     programs.brave = {
       enable = true;
       extensions = [
-        "dbepggeogbaibhgnhhndojpepiihcmeb"
         "hkgfoiooedgoejojocmhlaklaeopbecg"
         "gebbhagfogifgggkldgodflihgfeippi"
         "ioimlbgefgadofblnajllknopjboejda"
       ];
       package = pkgs.brave.override {
-        commandLineArgs = "--enable-blink-features=MiddleClickAutoscroll";
+        commandLineArgs = "--enable-blink-features=MiddleClickAutoscroll" + lib.optionalString (config.environment.etc ? vimium) " --load-extension=/etc/vimium";
       };
     };
 
