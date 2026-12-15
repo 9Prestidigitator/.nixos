@@ -13,9 +13,12 @@
       };
     };
 
-    gtk.iconTheme = lib.mkForce {
-      package = pkgs.adwaita-icon-theme;
-      name = "Adwaita";
+    gtk = {
+      gtk2.force = true;
+      iconTheme = lib.mkForce {
+        package = pkgs.adwaita-icon-theme;
+        name = "Adwaita";
+      };
     };
   };
 }
