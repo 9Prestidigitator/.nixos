@@ -36,6 +36,8 @@
       intel
       system-general
 
+      self.inputs.disko.nixosModules.disko
+      self.diskoConfigurations.cardboard
       ./_config.nix
       ./_hardware.nix
     ];
