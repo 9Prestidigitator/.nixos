@@ -4,13 +4,11 @@
 
     programs.steam = {
       enable = true;
-      package = pkgs.millennium-steam;
+      package = pkgs.steamWithMillennium;
       gamescopeSession.enable = true;
       protontricks.enable = false; # BROKEN
       localNetworkGameTransfers.openFirewall = true;
-      extraCompatPackages = with pkgs; [
-        proton-ge-bin
-      ];
+      extraCompatPackages = with pkgs; [proton-ge-bin];
     };
 
     services.flatpak.packages = [
@@ -28,8 +26,6 @@
     ];
 
     programs.java.enable = true;
-
-    nixpkgs.overlays = [inputs.millennium.overlays.default];
 
     persist.userDirs = [
       ".config/heroic"

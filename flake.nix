@@ -134,7 +134,6 @@
       };
     };
 
-    millennium.url = "github:SteamClientHomebrew/Millennium/v3.6.2?dir=packages/nix";
     steam-config-nix = {
       url = "github:different-name/steam-config-nix";
       inputs = {
