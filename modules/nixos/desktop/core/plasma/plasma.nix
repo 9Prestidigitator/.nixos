@@ -67,7 +67,7 @@
 
     programs = {
       brave.extensions = lib.mkIf config.programs.brave.enable browserExtensions;
-      chromium.extensions = browserExtensions;
+      chromium.extensions = lib.mkIf (!config.programs.brave.enable) browserExtensions;
       kdeconnect.enable = true;
     };
 

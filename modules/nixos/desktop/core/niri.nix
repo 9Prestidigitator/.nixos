@@ -1,16 +1,12 @@
-{
-  inputs,
-  self,
-  ...
-}: {
+{inputs, ...}: {
   flake.nixosModules.niri = {pkgs, ...}: let
     system = pkgs.stdenv.hostPlatform.system;
   in {
-    imports = [self.nixosModules.super-tap];
+    imports = [inputs.niri-flake.nixosModules.binary-cache];
 
     programs.niri = {
       enable = true;
-      package = pkgs.niri;
+      package = pkgs.niri-unstable;
     };
 
     services = {

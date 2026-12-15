@@ -18,6 +18,13 @@ in {
           action = spawn "noctalia" "msg" "panel-toggle" "control-center";
         };
 
+        "Mod" = {
+          hotkey-overlay.title = "Control Center";
+          allow-when-locked = false;
+          repeat = false;
+          release = spawn "noctalia" "msg" "panel-toggle" "control-center";
+        };
+
         "Mod+z" = {
           hotkey-overlay.title = "Control Center";
           allow-when-locked = false;
