@@ -25,12 +25,6 @@ in {
           release = spawn "noctalia" "msg" "panel-toggle" "control-center";
         };
 
-        "Mod+z" = {
-          hotkey-overlay.title = "Control Center";
-          allow-when-locked = false;
-          action = spawn "noctalia" "msg" "panel-toggle" "control-center";
-        };
-
         "Mod+Space" = {
           hotkey-overlay.title = "Toggle launcher";
           action = spawn "noctalia" "msg" "panel-toggle" "launcher";
