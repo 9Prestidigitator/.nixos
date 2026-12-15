@@ -58,7 +58,7 @@
         "8930" = {
           name = "civilization-5";
           compatTool = "GE-Proton";
-          rawLaunchOptions = "PROTON_ENABLE_WAYLAND=1 %command%";
+          rawLaunchOptions = "PROTON_ENABLE_WAYLAND=1 WINE_D3D_CONFIG=renderer=vulkan %command%";
         };
       };
     };
