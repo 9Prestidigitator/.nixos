@@ -15,6 +15,7 @@ in {
   programs.niri.settings.binds = with config.lib.niri.actions; {
     "Mod+Ctrl+Home".action = move-column-to-first;
     "Mod+Ctrl+End".action = move-column-to-last;
+    "Mod+z".action = center-column;
 
     "Mod+Shift+Ctrl+Left".action = move-column-to-monitor-left;
     "Mod+Shift+Ctrl+Right".action = move-column-to-monitor-right;
