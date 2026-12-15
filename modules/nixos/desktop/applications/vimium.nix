@@ -43,7 +43,6 @@
           "calendar\\.google\\.com"
           "atoz\\.amazon\\.work"
           "((www|html|lite)\\.)?duckduckgo\\.com"
-          "search\\.brave\\.com"
           "discord\\.com"
           "music\\.youtube\\.com"
           "open\\.spotify\\.com"
