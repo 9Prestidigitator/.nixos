@@ -13,7 +13,7 @@
         "ioimlbgefgadofblnajllknopjboejda"
       ];
       package = pkgs.brave.override {
-        commandLineArgs = "--enable-blink-features=MiddleClickAutoscroll" + lib.optionalString (config.environment.etc ? vimium) " --load-extension=/etc/vimium";
+        commandLineArgs = "--enable-features=MiddleClickAutoscroll" + lib.optionalString (config.environment.etc ? vimium) " --load-extension=/etc/vimium";
       };
     };
 
