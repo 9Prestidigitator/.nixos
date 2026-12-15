@@ -64,8 +64,8 @@
 
       dockPreferences = {
         "BirdBird_Global Sampler.lua" = "0.5000 0";
-         midiedit = "0.50000000 3";
-         SnMNotesHelp = "0.50000000 2";
+        midiedit = "0.50000000 3";
+        SnMNotesHelp = "0.50000000 2";
       };
     };
 
