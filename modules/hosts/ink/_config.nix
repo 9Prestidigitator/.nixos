@@ -22,7 +22,6 @@
 
       ghostty
       dolphin
-      brave
       steam
       reaper
       mpv

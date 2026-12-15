@@ -11,7 +11,7 @@
       kde-wallet
       plasma
 
-      chromium
+      brave
       design
       gaming
       media

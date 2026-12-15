@@ -14,7 +14,6 @@
 
         ghostty
         dolphin
-        brave
         mpv
         spotify
         bluetooth
@@ -35,7 +34,6 @@
 
         ghostty
         dolphin
-        brave
         mpv
         spotify
         discord

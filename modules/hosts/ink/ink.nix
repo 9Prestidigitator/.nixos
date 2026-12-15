@@ -8,10 +8,9 @@
       self.userModules.max.nixosModule
 
       plasma
-
       plasma-path-fix
 
-      chromium
+      brave
       music-production
       design
       gaming
