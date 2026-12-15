@@ -2,8 +2,6 @@
   flake.nixosModules.niri = {pkgs, ...}: let
     system = pkgs.stdenv.hostPlatform.system;
   in {
-    imports = [inputs.niri-flake.nixosModules.binary-cache];
-
     programs.niri = {
       enable = true;
       package = pkgs.niri-unstable;
