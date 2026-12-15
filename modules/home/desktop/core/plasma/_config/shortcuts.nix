@@ -5,8 +5,10 @@
   ...
 }: let
   terminalCommand = title: command:
-    if config.desktop.terminal.name == "ghostty" then "ghostty --title=${title} -e ${command}"
-    else if config.desktop.terminal.name == "kitty" then "kitty --title ${title} -e ${command}"
+    if config.desktop.terminal.name == "ghostty"
+    then "ghostty --title=${title} -e ${command}"
+    else if config.desktop.terminal.name == "kitty"
+    then "kitty --title ${title} -e ${command}"
     else "${config.desktop.terminal.name} -e ${command}";
 in {
   programs.plasma = {

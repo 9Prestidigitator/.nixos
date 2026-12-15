@@ -12,5 +12,6 @@
     };
 
     devShells.default = devShells.nix;
+    formatter = pkgs.alejandra;
   };
 }

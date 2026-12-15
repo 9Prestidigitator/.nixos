@@ -1,7 +1,4 @@
-{
-  config,
-  ...
-}: {
+{config, ...}: {
   programs.niri.settings.binds = with config.lib.niri.actions; {
     "Mod+Home".action = focus-column-first;
     "Mod+End".action = focus-column-last;

@@ -44,7 +44,6 @@
                 name = "crypted-root";
                 settings.allowDiscards = true;
                 content = {
-
                   type = "btrfs";
                   extraArgs = [
                     "-f"

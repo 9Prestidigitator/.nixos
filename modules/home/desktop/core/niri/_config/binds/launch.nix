@@ -7,8 +7,10 @@
 }: let
   hostName = osConfig.networking.hostName;
   terminalCommand = title: command:
-    if config.desktop.terminal.name == "ghostty" then "ghostty --title=${title} -e ${command}"
-    else if config.desktop.terminal.name == "kitty" then "kitty --title ${title} -e ${command}"
+    if config.desktop.terminal.name == "ghostty"
+    then "ghostty --title=${title} -e ${command}"
+    else if config.desktop.terminal.name == "kitty"
+    then "kitty --title ${title} -e ${command}"
     else "${config.desktop.terminal.name} -e ${command}";
 in {
   programs.niri.settings.binds = with config.lib.niri.actions; {
@@ -179,8 +181,10 @@ in {
     "Ctrl+Shift+Escape" = {
       hotkey-overlay.title = "btop";
       action =
-        if config.desktop.terminal.name == "ghostty" then spawn "ghostty" "--title=btop" "-e" "btop"
-        else if config.desktop.terminal.name == "kitty" then spawn "kitty" "--title" "btop" "-e" "btop"
+        if config.desktop.terminal.name == "ghostty"
+        then spawn "ghostty" "--title=btop" "-e" "btop"
+        else if config.desktop.terminal.name == "kitty"
+        then spawn "kitty" "--title" "btop" "-e" "btop"
         else spawn config.desktop.terminal.name "-e" "btop";
     };
   };
