@@ -24,10 +24,10 @@
 
   waywallen-display = pkgs.stdenvNoCC.mkDerivation rec {
     pname = "waywallen-display";
-    version = "0.4.8";
+    version = "0.4.10";
     src = pkgs.fetchurl {
       url = "https://github.com/waywallen/waywallen-display/releases/download/v${version}/waywallen-kde-${version}-x86_64.zip";
-      hash = "sha256-7QQ4tHidOYf8p8yEQ4eztpkW8H4G7PeU2TOjd/KqZZ8=";
+      hash = "sha256-3pUQ+z1mnIXKOR39VU8M+tPqU/X/MtN0hb64JyE50N8=";
     };
     nativeBuildInputs = [pkgs.unzip pkgs.autoPatchelfHook];
     buildInputs = [pkgs.kdePackages.qtbase pkgs.kdePackages.qtdeclarative];
@@ -45,10 +45,10 @@
 
   open-wallpaper-engine = pkgs.stdenv.mkDerivation rec {
     pname = "waywallen-open-wallpaper-engine";
-    version = "0.4.1";
+    version = "0.4.2";
     src = pkgs.fetchurl {
       url = "https://github.com/waywallen/open-wallpaper-engine/releases/download/v${version}/open-wallpaper-engine-${version}-linux-x86_64.zip";
-      hash = "sha256-dK3+Ij+c8hqmXX4bCPRlY1/aDV9dAJbYKUQYil06vOM=";
+      hash = "sha256-nDkkaeACkS1i282WprBkAfHOYCgEHEdnNx7tlOiY4ic=";
     };
     dontUnpack = true;
     installPhase = ''
