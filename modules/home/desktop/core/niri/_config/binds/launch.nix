@@ -75,7 +75,12 @@ in {
       {
         key = "e";
         desc = "Files";
-        cmd = "nautilus -w";
+        cmd =
+          if config.desktop.explorer.name == "nautilus"
+          then "nautilus -w"
+          else if config.desktop.explorer.name == null
+          then "xdg-open ${lib.escapeShellArg config.home.homeDirectory}"
+          else config.desktop.explorer.name;
       }
       {
         key = "m";
