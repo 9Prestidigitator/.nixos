@@ -12,6 +12,7 @@
       niri
 
       brave
+      vimium
       music-production
       design
       gaming

@@ -12,6 +12,7 @@
       niri
 
       chromium
+      vimium
       mullvad
       sunshine-moonlight
 

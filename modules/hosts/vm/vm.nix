@@ -10,6 +10,7 @@
       plasma
 
       chromium
+      vimium
       communications
       sunshine-moonlight
 

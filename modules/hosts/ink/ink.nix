@@ -11,6 +11,7 @@
       plasma-path-fix
 
       brave
+      vimium
       music-production
       design
       gaming
