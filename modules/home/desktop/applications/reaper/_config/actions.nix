@@ -105,8 +105,8 @@
     (submenu "g" "Go to" ([(motion "g" "First track / track number" "trackFirst")]
         ++ lib.optional visualMode (motion "G" "Add last or numbered track" "jumpTrack")))
     (motion "G" "Last track / track number" "trackLast")
-    (motion "j" "Extend tracks down" "trackDown")
-    (motion "k" "Extend tracks up" "trackUp")
+    (motion "j" "Through track below" "trackDown")
+    (motion "k" "Through track above" "trackUp")
   ];
   visual = whichKey "visual" "Visual selection" (visualEntries "v");
   visualLoop = whichKey "visual-loop" "Visual loop" (visualEntries "V");
@@ -150,11 +150,7 @@
     ++ rangeMotions
     ++ (
       if op.key == "d"
-      then [
-        (motion "d" "Cut current track" "cutTrack")
-        (motion "j" "Cut through track below" "cutDown")
-        (motion "k" "Cut through track above" "cutUp")
-      ]
+      then [(motion "d" "Cut current track" "cutTrack")] ++ trackMotions false
       else [(target op.key "Whole items at cursor" "whole")]
     )
     ++ lib.optionals (op.key == "s") (map (entry: entry // {key = lib.toLower entry.key;})
@@ -209,7 +205,8 @@
   items = whichKey "items" "Items" [
     (action "e" "Edit MIDI item at cursor" "_RS_edit_midi_at_cursor")
     (action "m" "Insert MIDI on selected tracks" "_RS_insert_midi")
-    (action "p" "Item properties" 40009)
+    (action "p" "Selected item properties" 40009)
+    (action "P" "Item properties at playhead" "_RS_item_properties_at_playhead")
     (action "s" "Split at playhead" 40012)
   ];
 
@@ -410,6 +407,28 @@
         track = r.GetSelectedTrack(0, 0)
       end
       return track
+    end
+  '';
+  itemAtCursor = ''
+    local r = reaper
+    ${activeTrack}
+    local function openItem(position, command, midiOnly)
+      local track = activeTrack()
+      if not track then return end
+      for i = r.CountTrackMediaItems(track) - 1, 0, -1 do
+        local item = r.GetTrackMediaItem(track, i)
+        local start = r.GetMediaItemInfo_Value(item, "D_POSITION")
+        if start <= position and position < start + r.GetMediaItemInfo_Value(item, "D_LENGTH") then
+          local take = r.GetActiveTake(item)
+          if not midiOnly or (take and r.TakeIsMIDI(take)) then
+            r.SelectAllMediaItems(0, false)
+            r.SetMediaItemSelected(item, true)
+            r.UpdateArrange()
+            r.Main_OnCommand(command, 0)
+            return
+          end
+        end
+      end
     end
   '';
   trackCursor = pkgs.writeText "track-cursor.lua" ''
@@ -727,26 +746,18 @@ in {
           commandId = "RS_edit_midi_at_cursor";
           description = "Open MIDI item at edit cursor on current track";
           source = pkgs.writeText "edit-midi-at-cursor.lua" ''
-            local r = reaper
-            local track = r.GetLastTouchedTrack()
-            if not track or not r.IsTrackSelected(track) then track = r.GetSelectedTrack(0, 0) end
-            if not track then return end
-
-            local cursor = r.GetCursorPosition()
-            for i = r.CountTrackMediaItems(track) - 1, 0, -1 do
-              local item = r.GetTrackMediaItem(track, i)
-              local start = r.GetMediaItemInfo_Value(item, "D_POSITION")
-              if start <= cursor and cursor < start + r.GetMediaItemInfo_Value(item, "D_LENGTH") then
-                local take = r.GetActiveTake(item)
-                if take and r.TakeIsMIDI(take) then
-                  r.SelectAllMediaItems(0, false)
-                  r.SetMediaItemSelected(item, true)
-                  r.UpdateArrange()
-                  r.Main_OnCommand(40153, 0)
-                  return
-                end
-              end
-            end
+            ${itemAtCursor}
+            openItem(r.GetCursorPosition(), 40153, true)
+          '';
+        }
+        {
+          path = "User/item-properties-at-playhead.lua";
+          commandId = "RS_item_properties_at_playhead";
+          description = "Open item properties at playhead on active track";
+          source = pkgs.writeText "item-properties-at-playhead.lua" ''
+            ${itemAtCursor}
+            local position = (r.GetPlayState() & 1) ~= 0 and r.GetPlayPosition() or r.GetCursorPosition()
+            openItem(position, 40009, false)
           '';
         }
         {
