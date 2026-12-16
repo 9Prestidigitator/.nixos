@@ -1,6 +1,24 @@
--- The three editor files are combined into a single Lua module by actions.nix.
+-- The editor files are combined into a single Lua module by actions.nix.
 local r = reaper
 local epsilon = 1e-8
+
+local function trackDestination(current, motion, count, counted)
+  local last = r.CountTracks(0) - 1
+  if motion == "trackUp" then return math.max(0, current - count) end
+  if motion == "trackDown" then return math.min(last, current + count) end
+  if motion == "trackLast" and not counted then return last end
+  return math.min(last, count - 1)
+end
+
+local function activeTrack()
+  local track = r.GetLastTouchedTrack()
+  if not track or not r.IsTrackSelected(track) or track == r.GetMasterTrack(0) then
+    track = r.GetSelectedTrack(0, 0)
+  end
+  return track
+end
+
+local timelineUnit = {grid = true, beat = true, measure = true, region = true, range = true}
 
 local function adjacent(position, command, count)
   local cursor = r.GetCursorPosition()

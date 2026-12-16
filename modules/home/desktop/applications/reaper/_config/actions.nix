@@ -9,6 +9,18 @@
     (repeatable (action "t" "New empty track" 40001))
     (repeatable (action "T" "New track above" "_SWS_INSRTTRKABOVE"))
     (action "m" "Group under compact parent" "_RS_group_tracks")
+    (submenu "c" "Lanes and comping" [
+      (action "a" "Enable lanes and start a new comp" "_custom_start_comp")
+      (action "x" "Stop comping" 42692)
+      (action "v" "Toggle collapsed lanes" 42638)
+      (action "s" "Toggle big/small lanes" 42704)
+      (action "j" "Play only next lane" 42482)
+      (action "k" "Play only previous lane" 42481)
+      (action "n" "Add empty lane at bottom" 42647)
+      (action "d" "Delete lanes without media" 42689)
+      (action "D" "Delete lanes without comp areas, including media" 42690)
+      (action "e" "Delete empty comp areas" 42954)
+    ])
     (repeatable (picker "q" "Find track template" "templates"))
     (action "r" "Rename last track" 40696)
     (repeatable (template "g" "Guitar Template" "rec_guitar.RTrackTemplate"))
@@ -63,6 +75,7 @@
     (motion "m" "Measure" "measure")
     (motion "g" "Grid division" "grid")
     (motion "r" "Region" "region")
+    (target "s" "Time selection" "range")
     (target "t" "Track" "track")
     (target "f" "Folder" "folder")
     (target "p" "Project" "project")
@@ -85,12 +98,20 @@
     (target "^" "To first item start" "first")
     (target "$" "To last item end" "last")
   ];
-  visual = whichKey "visual" "Visual selection" (objectMenus
+  trackMotions = [
+    (motion "j" "Extend tracks down" "trackDown")
+    (motion "k" "Extend tracks up" "trackUp")
+    (submenu "g" "Go to" [(motion "g" "First track / track number" "trackFirst")])
+    (motion "G" "Last track / track number" "trackLast")
+  ];
+  visual = whichKey "visual" "Visual selection" visualEntries;
+  visualEntries =
+    objectMenus
     ++ timelineMotions
+    ++ trackMotions
     ++ [
-      (motion "j" "Extend tracks down" "trackDown")
-      (motion "k" "Extend tracks up" "trackUp")
-      (target "o" "Swap active edge" "swap")
+      (target "o" "Swap time edge" "swap")
+      (target "O" "Swap track edge" "swapTracks")
       (target "[" "Edit start" "startEdge")
       (target "]" "Edit end" "endEdge")
       {
@@ -103,15 +124,16 @@
       inherit (op) key label;
       apply = op.name;
     })
-    operators);
+    operators;
+  rangeMotions = [
+    (target "(" "To time selection start" "rangeStart")
+    (target ")" "To time selection end" "rangeEnd")
+    (target "t" "Inside time selection" "range")
+  ];
   operatorEntries = op:
     objectMenus
     ++ timelineMotions
-    ++ [
-      (target "(" "To time selection start" "rangeStart")
-      (target ")" "To time selection end" "rangeEnd")
-      (target "t" "Inside time selection" "range")
-    ]
+    ++ rangeMotions
     ++ (
       if op.key == "d"
       then [
@@ -128,6 +150,8 @@
   countMenu = whichKey "count" "Count" (motions
     ++ map (op: (submenu op.key op.label (operatorEntries op)) // {operator = op.name;}) operators
     ++ [
+      ((submenu "z" "View" viewEntries) // {operator = "view";})
+      ((submenu "v" "Visual selection" visualEntries) // {visual = true;})
       (submenu "t" "Tracks" trackEntries)
       (submenu "g" "Go to" goEntries)
     ]);
@@ -190,9 +214,10 @@
     (picker "q" "Find track" "tracks")
     (repeatable (action "e" "Previous item end" "_${previousEnd.commandId}"))
     ((jump "g" "First track / track number" "first") // {count = "absolute";})
-    (action "l" "Toggle Lane Visibility" 42638)
+    (action "n" "New Project Tab" 40859)
     (action "t" "Next Project Tab" 40861)
     (action "T" "Previous Project Tab" 40862)
+    (action "p" "Preferences" 40016)
   ];
 
   windows = [
@@ -211,19 +236,33 @@
     (action "t" "Time selection auto-punch" 40076)
   ];
 
-  view = whichKey "view" "View" [
-    (boundary "[" "Set time selection start" "left")
-    (boundary "]" "Set time selection end" "right")
-    (action "a" "Cycle folder collapsed state" 1042)
-    (action "f" "Cycle track folder state" 1041)
-    (action "s" "H-zoom to item selection" "_RS_fit_items")
-    (action "t" "H-zoom to time selection" "_RS_fit_time")
-    (action "z" "Fit whole project" "_RS_fit_project")
-    (action "Z" "Fit selected track heights" "_RS_fit_selected")
-    (action "n" "Toggle track height lock" 42336)
-    (action "b" "Toggle follow playhead" 40036)
-    (action "B" "Toggle continuous scrolling" 41817)
-  ];
+  view = whichKey "view" "View" viewEntries;
+  viewEntries =
+    objectMenus
+    ++ rangeMotions
+    ++ trackMotions
+    ++ builtins.filter (entry: !(builtins.elem entry.key ["^" "$"])) timelineMotions
+    ++ [
+      {
+        key = "^";
+        label = "Show project start";
+        extendView = "start";
+      }
+      {
+        key = "$";
+        label = "Show project end";
+        extendView = "end";
+      }
+      (boundary "[" "Set time selection start" "left")
+      (boundary "]" "Set time selection end" "right")
+      (action "f" "Cycle track folder state" 1041)
+      (target "s" "Fit selected items" "selectedItems")
+      (target "z" "Fit whole project" "project")
+      (target "Z" "Fit selected track heights" "selectedTracks")
+      (action "n" "Toggle track height lock" 42336)
+      (action "F" "Toggle follow playhead" 40036)
+      (action "B" "Toggle continuous scrolling" 41817)
+    ];
 
   jump = key: label: target: {inherit key label target;};
   picker = key: label: kind: {
@@ -251,17 +290,6 @@
   previousItem = itemMotion "previous" "Previous item start on current track";
   previousEnd = itemMotion "previous_end" "Previous item end on current track";
   itemEnd = itemMotion "ending" "Current or next item end on current track";
-
-  fit = target: command: {
-    path = "User/fit-${target}.lua";
-    commandId = "RS_fit_${target}";
-    description = "Fit ${target} preserving locked track heights";
-    source = pkgs.writeText "fit-${target}.lua" ''
-      local wholeProject = ${lib.boolToString (target == "project")}
-      local command = "${command}"
-      ${builtins.readFile ../_scripts/fit-project.lua}
-    '';
-  };
 
   gridMotion = mode: direction: let
     name = "grid_${mode}_${direction}";
@@ -344,10 +372,11 @@
   editor = pkgs.writeText "reaper-operators.lua" ''
     ${builtins.readFile ../_scripts/motions.lua}
     ${builtins.readFile ../_scripts/objects.lua}
+    ${builtins.readFile ../_scripts/fit-project.lua}
     ${builtins.readFile ../_scripts/operators.lua}
   '';
   whichKey = name: title: entries: let
-    isOperator = builtins.any (op: op.name == name) operators;
+    isOperator = name == "view" || builtins.any (op: op.name == name) operators;
   in {
     path = "User/which-key-${name}.lua";
     commandId = "RS_which_key_${lib.replaceStrings ["-"] ["_"] name}";
@@ -369,9 +398,11 @@
       ${lib.optionalString (isOperator || name == "count" || name == "visual") ''
         local operate, beginVisual = dofile("${editor}")
       ''}
-      ${lib.optionalString (name == "visual") ''
-        local visual = beginVisual()
-      ''}
+      local visual = ${
+        if name == "visual"
+        then "beginVisual()"
+        else "nil"
+      }
       ${builtins.readFile ../_scripts/which-key.lua}
     '';
   };
@@ -391,6 +422,8 @@ in {
           G = "_${goTo.commandId}";
           "Shift+G" = "_RS_last_track";
           Escape = "_RS_clear_selection";
+          "Shift+Escape" = "_XENAK_REMOVETIMESEL";
+          Tab = 1042;
           Z = "_${view.commandId}";
           V = "_${visual.commandId}";
 
@@ -478,6 +511,12 @@ in {
     ];
 
     customActions = [
+      {
+        name = "Enable fixed lanes and start a new comp";
+        commandId = "custom_start_comp";
+        actions = [42431 42798];
+        section = 0;
+      }
       {
         name = "Activate drum view";
         commandId = "custom_drum_view";
@@ -636,11 +675,6 @@ in {
         previousItem
         previousEnd
         itemEnd
-
-        (fit "project" "_SWS_VZOOMFIT")
-        (fit "selected" "_SWS_VZOOMFIT")
-        (fit "items" "_SWS_HZOOMITEMS")
-        (fit "time" "_SWS_TOGZOOMHORIZ_TSEL")
 
         record
         view

@@ -44,10 +44,7 @@ end
 
 -- dd counts tracks. dj and dk count steps and include both endpoints.
 local function cutTracks(motion, count)
-  local track = r.GetLastTouchedTrack()
-  if not track or not r.IsTrackSelected(track) or track == r.GetMasterTrack(0) then
-    track = r.GetSelectedTrack(0, 0)
-  end
+  local track = activeTrack()
   if not track then return end
   local current = r.GetMediaTrackInfo_Value(track, "IP_TRACKNUMBER") - 1
   local first = motion == "cutUp" and math.max(0, current - count) or current
@@ -70,7 +67,8 @@ local function cutTracks(motion, count)
 end
 
 local descriptions = {selection = "Select", yank = "Yank", delete = "Delete", change = "Change"}
-local function operate(operator, entry, count)
+local function operate(operator, entry, count, counted)
+  if operator == "view" then return fitView(entry, count, counted) end
   assert(descriptions[operator], "Unknown editing operator")
   if operator == "delete" and entry.motion:match("^cut") then
     return cutTracks(entry.motion, count)
@@ -102,19 +100,29 @@ local function beginVisual()
     else anchor, edge = a, b end
   end
 
+  local function index(track)
+    return r.GetMediaTrackInfo_Value(track, "IP_TRACKNUMBER") - 1
+  end
+
   local trackAnchor, trackEdge
-  local function extendTracks(delta)
+  local selected = r.CountSelectedTracks(0)
+  if selected > 0 then
+    local first = r.GetSelectedTrack(0, 0)
+    local last = r.GetSelectedTrack(0, selected - 1)
+    if r.GetLastTouchedTrack() == first then first, last = last, first end
+    trackAnchor, trackEdge = index(first), index(last)
+  end
+
+  local function extendTracks(motion, count, counted)
     local total = r.CountTracks(0)
     if total == 0 then return end
-    if not trackAnchor then
-      local n = r.CountSelectedTracks(0)
-      local first = n > 0 and r.GetSelectedTrack(0, 0) or r.GetTrack(0, 0)
-      local last = n > 0 and r.GetSelectedTrack(0, n - 1) or first
-      local up = delta < 0
-      trackAnchor = r.GetMediaTrackInfo_Value(up and last or first, "IP_TRACKNUMBER") - 1
-      trackEdge = r.GetMediaTrackInfo_Value(up and first or last, "IP_TRACKNUMBER") - 1
+    trackAnchor = math.min(trackAnchor or 0, total - 1)
+    trackEdge = math.min(trackEdge or 0, total - 1)
+    if motion == "swapTracks" then
+      trackAnchor, trackEdge = trackEdge, trackAnchor
+    else
+      trackEdge = trackDestination(trackEdge, motion, count, counted)
     end
-    trackEdge = math.max(0, math.min(total - 1, trackEdge + delta))
     r.PreventUIRefresh(1)
     r.SetOnlyTrackSelected(r.GetTrack(0, trackEdge))
     r.Main_OnCommand(40914, 0) -- Make the moving edge the last touched track.
@@ -128,14 +136,43 @@ local function beginVisual()
 
   local visual = {project = r.EnumProjects(-1)}
   function visual.side()
-    if edge == anchor then return "Anchor" end
-    return edge < anchor and "Start" or "End"
+    local side = edge == anchor and "Anchor" or (edge < anchor and "Start" or "End")
+    if not trackEdge then return side end
+    return ("Tr %d  %s"):format(trackEdge + 1, side)
   end
 
-  function visual.move(entry, count, object)
+  -- Draw on the arrange view only while visual mode owns the keyboard.
+  local view = r.JS_Composite and r.JS_Window_FindChildByID(r.GetMainHwnd(), 1000)
+  if view then
+    local marker = r.JS_LICE_CreateBitmap(true, 1, 1)
+    if marker then
+      r.JS_LICE_Clear(marker, 0xff9fc5bc)
+      r.atexit(function()
+        if r.JS_Window_IsWindow(view) then r.JS_Composite_Unlink(view, marker, true) end
+        r.JS_LICE_DestroyBitmap(marker)
+      end)
+      local y, height
+      function visual.draw()
+        local track = trackEdge and r.GetTrack(0, trackEdge)
+        local top = track and r.GetMediaTrackInfo_Value(track, "I_TCPY") or 0
+        local h = track and r.GetMediaTrackInfo_Value(track, "I_TCPH") or 0
+        if top == y and h == height then return end
+        y, height = top, h
+        if h > 0 then
+          r.JS_Composite(view, 0, top, 5, h, marker, 0, 0, 1, 1, true)
+        else
+          r.JS_Composite_Unlink(view, marker, true)
+        end
+      end
+    end
+  end
+
+  function visual.move(entry, count, object, counted)
     local motion = entry.motion
-    if motion == "trackDown" then return extendTracks(count) end
-    if motion == "trackUp" then return extendTracks(-count) end
+    if motion == "trackUp" or motion == "trackDown" or motion == "swapTracks"
+        or motion == "trackFirst" or motion == "trackLast" then
+      return extendTracks(motion, count, counted)
+    end
     if motion == "swap" or motion == "startEdge" or motion == "endEdge" then
       if motion == "swap" or (motion == "startEdge" and edge > anchor)
           or (motion == "endEdge" and edge < anchor) then
@@ -143,7 +180,7 @@ local function beginVisual()
       end
     elseif object then
       -- Musical units can define a time selection even on an empty track.
-      if not entry.around and (motion == "grid" or motion == "beat" or motion == "measure" or motion == "region") then
+      if not entry.around and timelineUnit[motion] then
         local left, right = boundaries({}, motion, edge, count)
         if not right then return end
         anchor, edge = left, right
