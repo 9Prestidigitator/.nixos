@@ -1,7 +1,27 @@
 local r = reaper
 local picker, history, page = entries.picker, {}, 0
 local numbered = false
-local pageSize = 16
+local pageSize = math.max(16, #entries)
+local digits, prefix = initialCount or "", nil
+local function count()
+  return (prefix or 1) * (tonumber(digits) or 1)
+end
+
+-- Only declared repeatable branches consume digits. Pickers own their entire input.
+local function counted(menu)
+  local result = {}
+  for _, entry in ipairs(menu) do
+    if entry.count or (entry.children and #counted(entry.children) > 0) then
+      result[#result + 1] = entry
+    end
+  end
+  return result
+end
+
+local function visible()
+  if picker or (digits == "" and not prefix) then return entries end
+  return counted(entries)
+end
 local homeRowKeys = "asdfghjklqwertyuiopzxcvbnm"
 local formats = {VST=true, VST3=true, CLAP=true, JS=true, LV2=true, AU=true, DX=true}
 
@@ -156,6 +176,8 @@ local function choose(item)
 end
 
 local function execute(entry)
+  if entry.motion then return operate(operator, entry, count()) end
+
   if entry.edge then
     local cursor = r.GetCursorPosition()
     local playing = (r.GetPlayState() & 1) ~= 0
@@ -166,9 +188,9 @@ local function execute(entry)
   end
 
   if entry.target then
-    local count = reaper.CountTracks(0)
-    if count == 0 then return end
-    local index = entry.target == "first" and 0 or count - 1
+    local tracks = r.CountTracks(0)
+    if tracks == 0 then return end
+    local index = entry.target == "first" and math.min(count(), tracks) - 1 or tracks - 1
     selectTrack(reaper.GetTrack(0, index), false)
     return
   end
@@ -203,6 +225,21 @@ local function execute(entry)
   end
 end
 
+local function run(entry)
+  local n = count()
+  if entry.count ~= "repeat" or n == 1 then return execute(entry) end
+  if n > 100 and r.ShowMessageBox("Repeat " .. entry.label .. " " .. n .. " times?", title, 4) ~= 6 then return end
+  r.Undo_BeginBlock2(0)
+  r.PreventUIRefresh(1)
+  local ok, err = pcall(function()
+    for _ = 1, n do execute(entry) end
+  end)
+  r.PreventUIRefresh(-1)
+  r.Undo_EndBlock2(0, entry.label .. " ×" .. n, -1)
+  r.UpdateArrange()
+  if not ok then r.ShowMessageBox(err, title, 0) end
+end
+
 local function menuRows(menu)
   local rows = #menu
   for _, entry in ipairs(menu) do
@@ -231,6 +268,7 @@ local function start(kind)
 end
 
 local function draw()
+  local entries = visible()
   local offset = page * pageSize
   local rows = math.min(pageSize, #entries - offset)
   for i = 1, rows do
@@ -246,7 +284,9 @@ local function draw()
   gfx.set(0.7, 0.7, 0.7, 1)
   gfx.x, gfx.y = 16, 10 + rows * 28
   local footer = "Esc   Cancel"
-  if #history > 0 then footer = footer .. "    Backspace   Back" end
+  if prefix or digits ~= "" then footer = "×" .. count() .. "    " .. footer end
+  if digits ~= "" then footer = footer .. "    Backspace  Digit"
+  elseif #history > 0 then footer = footer .. "    Backspace   Back" end
   if #entries > pageSize then footer = footer .. "    [ ]   Page " .. (page + 1) .. "/" .. math.ceil(#entries / pageSize) end
   gfx.drawstr(footer)
   gfx.update()
@@ -254,13 +294,36 @@ end
 
 local function handle(key)
   if key == -1 or key == 27 then gfx.quit(); return true end
+  if key == 8 and not picker and digits ~= "" then
+    digits = digits:sub(1, -2)
+    if initialCount and not prefix and digits == "" then gfx.quit(); return true end
+    return
+  end
   if key == 8 and #history > 0 then
-    entries, page = table.remove(history), 0
-    if picker then hints(entries) end
+    local previous = table.remove(history)
+    if picker then
+      entries = previous
+      hints(entries)
+    else
+      entries, digits, prefix, operator = previous.entries, previous.digits, previous.prefix, previous.operator
+    end
+    page = 0
     return
   end
   if key <= 0 or key >= 128 then return end
   local char = string.char(key)
+  if not picker and char:match("%d") then
+    if (digits ~= "" or char ~= "0") and #counted(entries) > 0 then
+      local nextCount = tonumber(digits .. char) * (prefix or 1)
+      if nextCount > 99999 then
+        gfx.quit()
+        r.ShowMessageBox("Maximum count is 99999.", title, 0)
+        return true
+      end
+      digits = digits .. char
+    end
+    return
+  end
   if char == "[" or char == "]" then
     page = (page + (char == "]" and 1 or -1)) % math.ceil(#entries / pageSize)
     return
@@ -283,10 +346,12 @@ local function handle(key)
       hints(entries)
     end
   else
-    for _, entry in ipairs(entries) do
+    for _, entry in ipairs(visible()) do
       if char == entry.key then
         if entry.children then
-          history[#history + 1] = entries
+          history[#history + 1] = {entries = entries, digits = digits, prefix = prefix, operator = operator}
+          if digits ~= "" then prefix = count() end
+          digits, operator = "", entry.operator or operator
           entries, page = entry.children, 0
           return
         end
@@ -295,7 +360,7 @@ local function handle(key)
           title = entry.label
           return not start(entry.picker)
         end
-        execute(entry)
+        run(entry)
         return true
       end
     end

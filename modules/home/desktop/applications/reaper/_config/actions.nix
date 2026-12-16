@@ -5,14 +5,106 @@
   reaperActions,
   ...
 }: let
-  trackTemplates = whichKey "track-templates" "Tracks" [
-    (action "t" "New empty track" 40001)
-    (action "T" "New track above" "_SWS_INSRTTRKABOVE")
+  trackEntries = [
+    (repeatable (action "t" "New empty track" 40001))
+    (repeatable (action "T" "New track above" "_SWS_INSRTTRKABOVE"))
     (picker "q" "Find track template" "templates")
     (action "r" "Rename last track" 40696)
-    (template "g" "Guitar Template" "rec_guitar.RTrackTemplate")
-    (template "G" "Guitar Template (432 Hz)" "rec_guitar_432.RTrackTemplate")
+    (repeatable (template "g" "Guitar Template" "rec_guitar.RTrackTemplate"))
+    (repeatable (template "G" "Guitar Template (432 Hz)" "rec_guitar_432.RTrackTemplate"))
   ];
+  trackTemplates = whichKey "track-templates" "Tracks" trackEntries;
+
+  # A count repeats ordinary actions, but operators resolve one range before editing.
+  repeatable = entry: entry // {count = "repeat";};
+  motions = map repeatable [
+    (action "h" "Grid left" 40646)
+    (action "l" "Grid right" 40647)
+    (action "j" "Next track" 40285)
+    (action "k" "Previous track" 40286)
+    (action "J" "Extend selection down" 40287)
+    (action "K" "Extend selection up" 40288)
+    (action "w" "Next item" "_${nextItem.commandId}")
+    (action "b" "Previous item" "_${previousItem.commandId}")
+    (action "e" "Item end" "_${itemEnd.commandId}")
+  ];
+  shortcut = key:
+    if key == lib.toUpper key
+    then "Shift+${key}"
+    else lib.toUpper key;
+
+  operators = [
+    {
+      key = "s";
+      name = "selection";
+      label = "Split and select";
+    }
+    {
+      key = "y";
+      name = "yank";
+      label = "Yank";
+    }
+    {
+      key = "d";
+      name = "delete";
+      label = "Delete";
+    }
+    {
+      key = "c";
+      name = "change";
+      label = "Change";
+    }
+  ];
+  objects = [
+    (motion "w" "Item" "item")
+    (motion "W" "Touching items" "group")
+    (motion "b" "Beat" "beat")
+    (motion "m" "Measure" "measure")
+    (motion "g" "Grid division" "grid")
+    (motion "r" "Region" "region")
+    (target "t" "Track" "track")
+    (target "f" "Folder" "folder")
+    (target "p" "Project" "project")
+  ];
+  target = key: label: motion: {inherit key label motion;};
+  motion = key: label: name: (target key label name) // {count = "motion";};
+  operatorEntries = op:
+    [
+      (submenu "i" "Inside" objects)
+      (submenu "a" "Around" (map (entry: entry // {around = true;}) objects))
+      (motion "e" "To item end" "ending")
+      (motion "b" "To previous item start" "previous")
+      (motion "w" "To next item start" "next")
+      (motion "W" "To next group start" "nextGroup")
+      (motion "h" "To previous grid line" "left")
+      (motion "l" "To next grid line" "right")
+      (motion "H" "Back one measure" "prevMeasure")
+      (motion "L" "Forward one measure" "nextMeasure")
+      (target "^" "To first item start" "first")
+      (target "$" "To last item end" "last")
+      (target "(" "To time selection start" "rangeStart")
+      (target ")" "To time selection end" "rangeEnd")
+      (target "t" "Inside time selection" "range")
+      (target op.key "Whole items at cursor" "whole")
+    ]
+    ++ lib.optionals (op.key == "s") (map (entry: entry // {key = lib.toLower entry.key;})
+      (builtins.filter (entry: builtins.elem entry.key ["J" "K"]) motions));
+  operatorMenus = map (op: whichKey op.name op.label (operatorEntries op)) operators;
+
+  countMenu = whichKey "count" "Count" (motions
+    ++ map (op: (submenu op.key op.label (operatorEntries op)) // {operator = op.name;}) operators
+    ++ [
+      (submenu "t" "Tracks" trackEntries)
+      (submenu "g" "Go to" goEntries)
+    ]);
+  countScripts = map (digit: {
+    path = "User/count-${digit}.lua";
+    commandId = "RS_count_${digit}";
+    description = "Which-key: count ${digit}";
+    source = pkgs.writeText "count-${digit}.lua" ''
+      assert(loadfile("${countMenu.source}"))("${digit}")
+    '';
+  }) (map toString (lib.range 1 9));
 
   plugins = whichKey "plugins" "Plugins" [
     (submenu "i" "Insert plugin" insertPlugin)
@@ -45,6 +137,7 @@
   ];
 
   scriptsMenu = whichKey "scripts" "Scripts" [
+    (action "v" "Toggle zoom center: mouse or cursor" "_RS_zoom_center")
     (action "e" "Open project directory" "_RS_open_project_directory")
     (action "l" "Export Logic project" "_RS_export_logic")
     (action "i" "Render selected DIs" "_RS_render_di")
@@ -56,9 +149,10 @@
     (submenu "w" "Windows" windows)
   ];
 
-  goTo = whichKey "go-to" "Go to" [
+  goTo = whichKey "go-to" "Go to" goEntries;
+  goEntries = [
     (picker "q" "Find track" "tracks")
-    (jump "g" "First track" "first")
+    ((jump "g" "First track / track number" "first") // {count = "absolute";})
     (jump "G" "Last track" "last")
     (action "l" "Toggle Lane Visibility" 42638)
     (action "t" "Next Project Tab" 40861)
@@ -210,7 +304,14 @@
     exec ${lib.getExe pkgs.python3} -sB ${../_scripts/export-logic.py} "$@"
   '';
 
-  whichKey = name: title: entries: {
+  editor = pkgs.writeText "reaper-operators.lua" ''
+    ${builtins.readFile ../_scripts/motions.lua}
+    ${builtins.readFile ../_scripts/objects.lua}
+    ${builtins.readFile ../_scripts/operators.lua}
+  '';
+  whichKey = name: title: entries: let
+    isOperator = builtins.any (op: op.name == name) operators;
+  in {
     path = "User/which-key-${name}.lua";
     commandId = "RS_which_key_${lib.replaceStrings ["-"] ["_"] name}";
     description = "Which-key: ${title}";
@@ -218,91 +319,100 @@
       local title = ${lib.generators.toLua {} title}
       local fontFace = ${lib.generators.toLua {} font} or "sans-serif"
       local entries = ${lib.generators.toLua {} entries}
+      local initialCount = ${
+        if name == "count"
+        then "..."
+        else "nil"
+      }
+      local operator = ${
+        if isOperator
+        then builtins.toJSON name
+        else "nil"
+      }
+      ${lib.optionalString (isOperator || name == "count") ''
+        local operate = dofile("${editor}")
+      ''}
       ${builtins.readFile ../_scripts/which-key.lua}
     '';
   };
 in {
   programs.reaper.actions = {
     shortcuts = {
-      main = {
-        "/" = "_${scriptsMenu.commandId}";
-        T = "_${trackTemplates.commandId}";
-        I = "_${items.commandId}";
-        P = "_${plugins.commandId}";
-        R = "_${record.commandId}";
-        G = "_${goTo.commandId}";
-        Z = "_${view.commandId}";
+      main =
+        lib.listToAttrs (map (entry: lib.nameValuePair (shortcut entry.key) entry.command) motions
+          ++ lib.zipListsWith (op: script: lib.nameValuePair (lib.toUpper op.key) "_${script.commandId}") operators operatorMenus
+          ++ lib.imap1 (index: script: lib.nameValuePair (toString index) "_${script.commandId}") countScripts)
+        // {
+          "/" = "_${scriptsMenu.commandId}";
+          T = "_${trackTemplates.commandId}";
+          I = "_${items.commandId}";
+          P = "_${plugins.commandId}";
+          R = "_${record.commandId}";
+          G = "_${goTo.commandId}";
+          Z = "_${view.commandId}";
 
-        "%" = 1068;
+          "%" = 1068;
 
-        U = 40029;
-        "Ctrl+R" = 40030;
+          U = 40029;
+          "Ctrl+R" = 40030;
 
-        # Vertical zoom
-        "Ctrl+=" = 40111;
-        "Ctrl+-" = 40112;
+          # Vertical zoom
+          "Ctrl+=" = 40111;
+          "Ctrl+-" = 40112;
 
-        # Project start and end
-        "^" = 40042;
-        "$" = 40043;
+          # Project start and end
+          "^" = 40042;
+          "$" = 40043;
+          "[" = 40630;
+          "]" = 40631;
 
-        # Grid navigation and time selection
-        H = 40646;
-        L = 40647;
-        "Ctrl+H" = "_${fineLeft.commandId}";
-        "Ctrl+L" = "_${fineRight.commandId}";
-        "Alt+H" = "_${expandLeft.commandId}";
-        "Alt+L" = "_${expandRight.commandId}";
-        "Ctrl+Alt+H" = "_${expandFineLeft.commandId}";
-        "Ctrl+Alt+L" = "_${expandFineRight.commandId}";
+          # Grid navigation and time selection
+          "Ctrl+H" = "_${fineLeft.commandId}";
+          "Ctrl+L" = "_${fineRight.commandId}";
+          "Alt+H" = "_${expandLeft.commandId}";
+          "Alt+L" = "_${expandRight.commandId}";
+          "Ctrl+Alt+H" = "_${expandFineLeft.commandId}";
+          "Ctrl+Alt+L" = "_${expandFineRight.commandId}";
 
-        # Track navigation
-        J = 40285;
-        K = 40286;
-        "Shift+J" = 40287;
-        "Shift+K" = 40288;
-        "Alt+J" = 43648;
-        "Alt+K" = 43647;
+          # Track navigation
+          "Alt+J" = 43648;
+          "Alt+K" = 43647;
 
-        W = "_${nextItem.commandId}";
-        E = "_${itemEnd.commandId}";
-        B = "_${previousItem.commandId}";
+          # Media item/take properties
+          F3 = 41589;
+          # Insert MIDI item
+          "Ctrl+Shift+I" = 40214;
 
-        # Media item/take properties
-        F3 = 41589;
-        # Insert MIDI item
-        "Ctrl+Shift+I" = 40214;
+          "Ctrl+Shift+R" = "_RS_random_selected_track_color_gradient";
 
-        "Ctrl+Shift+R" = "_RS_random_selected_track_color_gradient";
+          # Toggle master track visibility
+          M = 41610;
+          # Toggle explorer
+          "Shift+E" = 50124;
+          # Toggle TCP
+          "Shift+P" = 43185;
+          # Toggle project notes
+          N = "_S&M_SHOWNOTESHELP";
 
-        # Toggle master track visibility
-        M = 41610;
-        # Toggle explorer
-        "Shift+E" = 50124;
-        # Toggle TCP
-        "Shift+P" = 43185;
-        # Toggle project notes
-        N = "_S&M_SHOWNOTESHELP";
+          "Alt+Shift+P" = "_REAPACK_BROWSE";
 
-        "Alt+Shift+P" = "_REAPACK_BROWSE";
+          # Global shortcuts
+          "Shift+M" = {
+            command = 40716;
+            actionName = "Toggle MIDI editor";
+            scope = "global";
+          };
 
-        # Global shortcuts
-        "Shift+M" = {
-          command = 40716;
-          actionName = "Toggle MIDI editor";
-          scope = "global";
+          "Shift+N" = {
+            command = "_S&M_ACTIONHELPTGLOCK";
+            actionName = "Toggle Notes Lock";
+            scope = "global";
+          };
+
+          "Shift+R" = 9;
+
+          Mousewheel = 989;
         };
-
-        "Shift+N" = {
-          command = "_S&M_ACTIONHELPTGLOCK";
-          actionName = "Toggle Notes Lock";
-          scope = "global";
-        };
-
-        "Shift+R" = 9;
-
-        Mousewheel = 989;
-      };
 
       midiEditor = {
         # Zoom horizontally
@@ -350,77 +460,92 @@ in {
       }
     ];
 
-    scripts = [
-      scriptsMenu
-      {
-        path = "User/open-project-directory.lua";
-        commandId = "RS_open_project_directory";
-        description = "Open project directory in the system file manager";
-        source = pkgs.writeText "open-project-directory.lua" ''
-          local _, file = reaper.EnumProjects(-1)
-          local directory = file:match("^(.*[/\\])")
-          if not directory then
-            reaper.ShowMessageBox("Save the project first.", "Open project directory", 0)
-          elseif not reaper.CF_ShellExecute(directory) then
-            reaper.ShowMessageBox("Could not open " .. directory, "Open project directory", 0)
-          end
-        '';
-      }
-      {
-        path = "User/separate-stems.lua";
-        commandId = "RS_separate_stems";
-        description = "Separate selected audio item into six stems";
-        source = pkgs.writeText "separate-stems.lua" ''
-          local worker = "${stemWorker}"
-          ${builtins.readFile ../_scripts/separate-stems.lua}
-        '';
-      }
-      {
-        path = "User/export-logic.lua";
-        commandId = "RS_export_logic";
-        description = "Export Logic Pro project with rendered tracks";
-        source = pkgs.writeText "export-logic.lua" ''
-          local writer = "${exportLogic}"
-          ${builtins.readFile ../_scripts/export-logic.lua}
-        '';
-      }
-      {
-        path = "User/render-di.lua";
-        commandId = "RS_render_di";
-        description = "Render selected tracks as dry DIs";
-        source = ../_scripts/render-di.lua;
-      }
-      goTo
-      items
-      fineLeft
-      fineRight
-      expandLeft
-      expandRight
-      expandFineLeft
-      expandFineRight
-      nextItem
-      previousItem
-      itemEnd
-      {
-        path = "User/track-color-span.lua";
-        commandId = "RS_track_color_span";
-        description = "Color tracks between selected endpoints";
-        source = ../_scripts/track-color-span.lua;
-      }
-      (fit "project" "_SWS_VZOOMFIT")
-      (fit "selected" "_SWS_VZOOMFIT")
-      (fit "items" "_SWS_HZOOMITEMS")
-      (fit "time" "_SWS_TOGZOOMHORIZ_TSEL")
-      record
-      view
-      trackTemplates
-      plugins
-      {
-        path = "User/random-selected-track-color-gradient.lua";
-        commandId = "RS_random_selected_track_color_gradient";
-        description = "Set selected tracks to a random color gradient";
-        source = ../_scripts/random-selected-track-color-gradient.lua;
-      }
-    ];
+    scripts =
+      operatorMenus
+      ++ countScripts
+      ++ [
+        {
+          path = "User/zoom-center.lua";
+          commandId = "RS_zoom_center";
+          description = "Toggle zoom center between mouse and edit/play cursor";
+          source = pkgs.writeText "zoom-center.lua" ''
+            local mouse = reaper.SNM_GetIntConfigVar("zoommode", 0) ~= 3
+            local horizontal = mouse and "MOUSECUR" or "EDITPLAYCUR"
+            local vertical = mouse and "TRACKMOUSECUR" or "LASTSELTRACK"
+            reaper.Main_OnCommand(reaper.NamedCommandLookup("_WOL_SETHZOOMC_" .. horizontal), 0)
+            reaper.Main_OnCommand(reaper.NamedCommandLookup("_WOL_SETVZOOMC_" .. vertical), 0)
+          '';
+        }
+        scriptsMenu
+        {
+          path = "User/open-project-directory.lua";
+          commandId = "RS_open_project_directory";
+          description = "Open project directory in the system file manager";
+          source = pkgs.writeText "open-project-directory.lua" ''
+            local _, file = reaper.EnumProjects(-1)
+            local directory = file:match("^(.*[/\\])")
+            if not directory then
+              reaper.ShowMessageBox("Save the project first.", "Open project directory", 0)
+            elseif not reaper.CF_ShellExecute(directory) then
+              reaper.ShowMessageBox("Could not open " .. directory, "Open project directory", 0)
+            end
+          '';
+        }
+        {
+          path = "User/separate-stems.lua";
+          commandId = "RS_separate_stems";
+          description = "Separate selected audio item into six stems";
+          source = pkgs.writeText "separate-stems.lua" ''
+            local worker = "${stemWorker}"
+            ${builtins.readFile ../_scripts/separate-stems.lua}
+          '';
+        }
+        {
+          path = "User/export-logic.lua";
+          commandId = "RS_export_logic";
+          description = "Export Logic Pro project with rendered tracks";
+          source = pkgs.writeText "export-logic.lua" ''
+            local writer = "${exportLogic}"
+            ${builtins.readFile ../_scripts/export-logic.lua}
+          '';
+        }
+        {
+          path = "User/render-di.lua";
+          commandId = "RS_render_di";
+          description = "Render selected tracks as dry DIs";
+          source = ../_scripts/render-di.lua;
+        }
+        goTo
+        items
+        fineLeft
+        fineRight
+        expandLeft
+        expandRight
+        expandFineLeft
+        expandFineRight
+        nextItem
+        previousItem
+        itemEnd
+        {
+          path = "User/track-color-span.lua";
+          commandId = "RS_track_color_span";
+          description = "Color tracks between selected endpoints";
+          source = ../_scripts/track-color-span.lua;
+        }
+        (fit "project" "_SWS_VZOOMFIT")
+        (fit "selected" "_SWS_VZOOMFIT")
+        (fit "items" "_SWS_HZOOMITEMS")
+        (fit "time" "_SWS_TOGZOOMHORIZ_TSEL")
+        record
+        view
+        trackTemplates
+        plugins
+        {
+          path = "User/random-selected-track-color-gradient.lua";
+          commandId = "RS_random_selected_track_color_gradient";
+          description = "Set selected tracks to a random color gradient";
+          source = ../_scripts/random-selected-track-color-gradient.lua;
+        }
+      ];
   };
 }
