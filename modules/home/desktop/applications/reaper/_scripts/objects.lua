@@ -1,7 +1,7 @@
 local function objectTracks(entry)
   local tracks, seen = {}, {}
   local function add(track)
-    if seen[track] then return end
+    if seen[track] or not visibleTrack(track) then return end
     seen[track] = true
     tracks[#tracks + 1] = track
   end

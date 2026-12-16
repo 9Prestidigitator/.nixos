@@ -1,13 +1,3 @@
-local function trackDestination(current, motion, count, counted)
-  local last = r.CountTracks(0) - 1
-  if motion == "skipUp" then return math.max(0, current - count - 1) end
-  if motion == "skipDown" then return math.min(last, current + count + 1) end
-  if motion == "trackUp" then return math.max(0, current - count) end
-  if motion == "trackDown" then return math.min(last, current + count) end
-  if (motion == "trackLast" or motion == "jumpTrack") and not counted then return last end
-  return math.min(last, count - 1)
-end
-
 local timelineUnit = {grid = true, beat = true, measure = true, region = true, range = true, loop = true}
 
 -- Find the nth distinct edge, including coincident edges on multiple tracks only once.
@@ -39,9 +29,20 @@ local function itemEdge(tracks, motion, cursor, count)
   return target
 end
 
-local steps = {fineLeft = 40646, fineRight = 40647, left = 40646, right = 40647, prevMeasure = 40840, nextMeasure = 40839}
+local steps = {fineLeft = true, fineRight = true, left = true, right = true, prevMeasure = 40840, nextMeasure = 40839}
 local function boundaries(tracks, motion, cursor, count)
-  if steps[motion] then return cursor, adjacent(cursor, steps[motion], count, motion == "fineLeft" or motion == "fineRight") end
+  if steps[motion] == true then
+    local left = motion == "left" or motion == "fineLeft"
+    return cursor, gridStep(cursor, left, count, motion == "fineLeft" or motion == "fineRight")
+  elseif steps[motion] then
+    -- REAPER's measure actions explicitly move the edit cursor without seeking.
+    local saved = r.GetCursorPosition()
+    r.SetEditCurPos(cursor, false, false)
+    for _ = 1, count do r.Main_OnCommand(steps[motion], 0) end
+    local target = r.GetCursorPosition()
+    r.SetEditCurPos(saved, false, false)
+    return cursor, target
+  end
   if motion == "loop" or motion == "range" or motion == "rangeStart" or motion == "rangeEnd" then
     local a, b = r.GetSet_LoopTimeRange(false, motion == "loop", 0, 0, false)
     if b <= a then return end
@@ -58,8 +59,8 @@ local function boundaries(tracks, motion, cursor, count)
     return r.TimeMap2_beatsToTime(0, first), r.TimeMap2_beatsToTime(0, first + count)
   end
   if motion == "grid" then
-    local right = adjacent(cursor, steps.right, 1)
-    return adjacent(right, steps.left, 1), adjacent(right, steps.right, count - 1)
+    local right = gridStep(cursor, false, 1)
+    return gridStep(right, true, 1), gridStep(right, false, count - 1)
   end
   if motion == "region" then
     local _, index = r.GetLastMarkerAndCurRegion(0, cursor)
