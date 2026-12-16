@@ -42,15 +42,39 @@ local function edit(operator, target)
   if operator == "change" then r.SetEditCurPos(target.a, true, false) end
 end
 
+local function hasTrackContent(track)
+  if r.CountTrackMediaItems(track) > 0 or r.TrackFX_GetCount(track) > 0 or r.TrackFX_GetRecCount(track) > 0 then
+    return true
+  end
+  for i = 0, r.CountTrackEnvelopes(track) - 1 do
+    local envelope = r.GetTrackEnvelope(track, i)
+    if r.CountEnvelopePoints(envelope) > 0 or r.CountAutomationItems(envelope) > 0 then return true end
+  end
+  return false
+end
+
 -- dd counts tracks. dj and dk count steps and include both endpoints.
-local function cutTracks(motion, count)
+local function cutTracks(motion, count, counted)
   local track = activeTrack()
   if not track then return end
   local current = r.GetMediaTrackInfo_Value(track, "IP_TRACKNUMBER") - 1
-  local first = motion == "cutUp" and math.max(0, current - count) or current
-  local steps = motion == "cutTrack" and count - 1 or count
-  local last = motion == "cutUp" and current or math.min(current + steps, r.CountTracks(0) - 1)
-  if motion ~= "cutTrack" and first == last then return end
+  local destination = motion == "cutTrack"
+    and trackDestination(current, "trackDown", count - 1)
+    or trackDestination(current, motion, count, counted)
+  if destination == current and (motion == "trackUp" or motion == "trackDown") then return end
+  local first, last = math.min(current, destination), math.max(current, destination)
+
+  -- Confirm the entire range before changing selection, clipboard or undo history.
+  local occupied = 0
+  for i = first, last do
+    if hasTrackContent(r.GetTrack(0, i)) then occupied = occupied + 1 end
+  end
+  if occupied > 0 then
+    local message = first == last
+      and ("Cut track %d? It has media, FX or automation."):format(first + 1)
+      or ("Cut tracks %d through %d?\n\n%d of %d tracks have content."):format(first + 1, last + 1, occupied, last - first + 1)
+    if r.ShowMessageBox(message, "Confirm track cut", 4) ~= 6 then return end
+  end
 
   r.Undo_BeginBlock2(0)
   r.SetOnlyTrackSelected(track)
@@ -70,8 +94,10 @@ local descriptions = {selection = "Select", yank = "Yank", delete = "Delete", ch
 local function operate(operator, entry, count, counted)
   if operator == "view" then return fitView(entry, count, counted) end
   assert(descriptions[operator], "Unknown editing operator")
-  if operator == "delete" and entry.motion:match("^cut") then
-    return cutTracks(entry.motion, count)
+  local motion = entry.motion
+  if operator == "delete" and (motion == "cutTrack" or motion == "trackUp" or motion == "trackDown"
+      or motion == "trackFirst" or motion == "trackLast") then
+    return cutTracks(motion, count, counted)
   end
   r.PreventUIRefresh(1)
   local editing = false
