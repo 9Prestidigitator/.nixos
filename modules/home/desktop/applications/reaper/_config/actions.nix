@@ -383,8 +383,6 @@ in {
           # Insert MIDI item
           "Ctrl+Shift+I" = 40214;
 
-          "Ctrl+Shift+R" = "_RS_random_selected_track_color_gradient";
-
           # Toggle master track visibility
           M = 41610;
           # Toggle explorer
