@@ -172,12 +172,6 @@
       }
 
       {
-        # REAPER sets a transient parent, so the popup moves itself after mapping.
-        matches = [{title = "^REAPER which-key - ";}];
-        open-floating = true;
-        open-focused = true;
-      }
-      {
         matches = [{app-id = "com.bitwig.BitwigStudio";}];
         open-maximized = false;
         open-maximized-to-edges = true;
