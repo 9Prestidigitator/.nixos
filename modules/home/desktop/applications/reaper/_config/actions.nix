@@ -158,6 +158,15 @@
     url = "https://huggingface.co/set-soft/audio_separation/resolve/939723568b2dca203e61cc7294317ba38549964f/Demucs/htdemucs_6s.safetensors";
     hash = "sha256-9W/mZvC786ZFdkhW7ZD4xd2M9EMLHZZJuU4p7EWqkFc=";
   };
+  # Papyr's Intel Vulkan device is lost during inference.
+  demucs =
+    if osConfig.networking.hostName == "papyr"
+    then
+      pkgs.demucs-rs.overrideAttrs {
+        cargoBuildFlags = ["--features=cpu"];
+        cargoTestFlags = ["--features=cpu"];
+      }
+    else pkgs.demucs-rs;
   stemWorker = pkgs.writeShellScript "reaper-stems" ''
     set -eu
     cd -- "$1"
@@ -167,12 +176,7 @@
     export XDG_CACHE_HOME="''${XDG_CACHE_HOME:-$HOME/.cache}/reaper-stems"
     mkdir -p "$XDG_CACHE_HOME/demucs-rs"
     ln -sfn ${stemModel} "$XDG_CACHE_HOME/demucs-rs/htdemucs_6s.safetensors"
-    ${lib.optionalString (osConfig.networking.hostName == "papyr") ''
-      # Papyr's Intel Vulkan driver loses the device during inference.
-      export VK_DRIVER_FILES=${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json
-      echo "Using Mesa Lavapipe (CPU)"
-    ''}
-    ${lib.getExe pkgs.demucs-rs} -m htdemucs_6s -o . mix.wav
+    ${lib.getExe demucs} -m htdemucs_6s -o . mix.wav
     rm -- mix.wav
     trap - EXIT
     echo done > status
