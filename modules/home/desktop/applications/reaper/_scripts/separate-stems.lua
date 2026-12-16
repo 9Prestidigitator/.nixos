@@ -132,30 +132,56 @@ local function start()
   r.defer(poll)
 end
 
-local ctx = r.ImGui_CreateContext("Stem separation")
+-- Use the same gfx backend as which-key, including on native Wayland.
+local rowHeight, top = 28, 42
+local wasDown = false
 local function menu()
-  local visible, open = r.ImGui_Begin(ctx, "Stem separation", true, r.ImGui_WindowFlags_AlwaysAutoResize())
-  local run = false
-  if visible then
-    r.ImGui_Text(ctx, "Import under " .. trackName)
-    local count = 0
-    for i, stem in ipairs(options) do
-      if i % 2 == 0 then r.ImGui_SameLine(ctx, 135) end
-      local _, checked = r.ImGui_Checkbox(ctx, label(stem), enabled[stem])
-      enabled[stem] = checked
-      if checked then count = count + 1 end
-    end
-    r.ImGui_Separator(ctx)
-    local _, checked = r.ImGui_Checkbox(ctx, "Play stems and mute the source item", playStems)
-    playStems = checked
-    r.ImGui_TextDisabled(ctx, "Demucs renders all six stems to disk.")
-    r.ImGui_BeginDisabled(ctx, count == 0)
-    run = r.ImGui_Button(ctx, "Separate")
-    r.ImGui_EndDisabled(ctx)
-    r.ImGui_SameLine(ctx)
-    if r.ImGui_Button(ctx, "Cancel") or r.ImGui_IsKeyPressed(ctx, r.ImGui_Key_Escape()) then open = false end
-    r.ImGui_End(ctx)
+  local key = gfx.getchar()
+  if key < 0 or key == 27 then return gfx.quit() end
+  local down = gfx.mouse_cap & 1 ~= 0
+  local clicked = down and not wasDown and gfx.mouse_x >= 0 and gfx.mouse_x < gfx.w
+  wasDown = down
+  local function row(i, shortcut, text, checked)
+    local y = top + (i - 1) * rowHeight
+    local hover = gfx.mouse_y >= y and gfx.mouse_y < y + rowHeight
+    gfx.x, gfx.y = 14, y + 4
+    gfx.set(0.55, 0.85, 1, 1)
+    gfx.drawstr(shortcut)
+    gfx.x = 86
+    gfx.set(hover and 0.55 or 1, hover and 0.85 or 1, 1, 1)
+    local box = checked == nil and "" or (checked and "[x]  " or "[ ]  ")
+    gfx.drawstr(box .. text)
+    return clicked and hover
   end
-  if run then r.defer(start) elseif open then r.defer(menu) end
+  gfx.set(0.1, 0.1, 0.12, 1)
+  gfx.rect(0, 0, gfx.w, gfx.h, true)
+  gfx.x, gfx.y = 14, 12
+  gfx.set(1, 1, 1, 1)
+  gfx.drawstr("Import under " .. trackName)
+  local count = 0
+  for i, stem in ipairs(options) do
+    if row(i, tostring(i), label(stem), enabled[stem]) or key == 48 + i then
+      enabled[stem] = not enabled[stem]
+    end
+    if enabled[stem] then count = count + 1 end
+  end
+  if row(7, "M", "Play stems and mute the source item", playStems) or key == 109 or key == 77 then
+    playStems = not playStems
+  end
+  if row(8, "Enter", "Separate and import " .. count .. " stems") or key == 13 then
+    if count > 0 then
+      gfx.quit()
+      return r.defer(start)
+    end
+  end
+  if row(9, "Esc", "Cancel") then return gfx.quit() end
+  gfx.x, gfx.y = 14, top + 9 * rowHeight + 6
+  gfx.set(0.7, 0.7, 0.7, 1)
+  gfx.drawstr("Demucs renders all six stems to disk.")
+  gfx.update()
+  r.defer(menu)
 end
-r.defer(menu)
+
+gfx.init("Stem separation", 460, 334)
+gfx.setfont(1, "sans-serif", 17)
+menu()
