@@ -15,6 +15,10 @@ local _, trackName = r.GetTrackName(parent)
 local options = {"vocals", "drums", "bass", "guitar", "piano", "other"}
 local stems, enabled = {}, {}
 for _, stem in ipairs(options) do enabled[stem] = true end
+local modes, mode = {"Auto", "GPU", "CPU"}, 1
+local cache = os.getenv("XDG_CACHE_HOME")
+if not cache or cache == "" then cache = os.getenv("HOME") .. "/.cache" end
+local gpuFailed = r.file_exists(cache .. "/reaper-stems/gpu-failed")
 local playStems = false
 local dir
 
@@ -128,7 +132,8 @@ local function start()
 
   if not render() then return message("Item render cancelled or incomplete.") end
   started, nextCheck = r.time_precise(), 0
-  r.ExecProcess(worker .. ' "' .. dir .. '"', -1)
+  local command = string.format('%s "%s" %s %s', worker, dir, modes[mode], table.concat(stems, ","))
+  r.ExecProcess(command, -1)
   r.defer(poll)
 end
 
@@ -165,23 +170,31 @@ local function menu()
     end
     if enabled[stem] then count = count + 1 end
   end
-  if row(7, "M", "Play stems and mute the source item", playStems) or key == 109 or key == 77 then
+  if row(7, "A", count == #options and "Clear all" or "Select all") or key == 97 or key == 65 then
+    for _, stem in ipairs(options) do enabled[stem] = count ~= #options end
+  end
+  local backend = modes[mode]
+  if mode == 1 then backend = backend .. (gpuFailed and " (CPU after GPU failure)" or " (GPU first)") end
+  if row(8, "B", "Backend   " .. backend) or key == 98 or key == 66 then
+    mode = mode % #modes + 1
+  end
+  if row(9, "M", "Play stems and mute the source item", playStems) or key == 109 or key == 77 then
     playStems = not playStems
   end
-  if row(8, "Enter", "Separate and import " .. count .. " stems") or key == 13 then
+  if row(10, "Enter", count == 0 and "Select at least one stem" or "Separate selected stems") or key == 13 then
     if count > 0 then
       gfx.quit()
       return r.defer(start)
     end
   end
-  if row(9, "Esc", "Cancel") then return gfx.quit() end
-  gfx.x, gfx.y = 14, top + 9 * rowHeight + 6
+  if row(11, "Esc", "Cancel") then return gfx.quit() end
+  gfx.x, gfx.y = 14, top + 11 * rowHeight + 6
   gfx.set(0.7, 0.7, 0.7, 1)
-  gfx.drawstr("Demucs renders all six stems to disk.")
+  gfx.drawstr("A successful GPU run resets Auto to GPU first.")
   gfx.update()
   r.defer(menu)
 end
 
-gfx.init("Stem separation", 460, 334)
+gfx.init("Stem separation", 480, 390)
 gfx.setfont(1, "sans-serif", 17)
 menu()

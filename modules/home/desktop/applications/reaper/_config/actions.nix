@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  osConfig,
   pkgs,
   reaperActions,
   ...
@@ -158,15 +157,10 @@
     url = "https://huggingface.co/set-soft/audio_separation/resolve/939723568b2dca203e61cc7294317ba38549964f/Demucs/htdemucs_6s.safetensors";
     hash = "sha256-9W/mZvC786ZFdkhW7ZD4xd2M9EMLHZZJuU4p7EWqkFc=";
   };
-  # Papyr's Intel Vulkan device is lost during inference.
-  demucs =
-    if osConfig.networking.hostName == "papyr"
-    then
-      pkgs.demucs-rs.overrideAttrs {
-        cargoBuildFlags = ["--features=cpu"];
-        cargoTestFlags = ["--features=cpu"];
-      }
-    else pkgs.demucs-rs;
+  demucsCpu = pkgs.demucs-rs.overrideAttrs {
+    cargoBuildFlags = ["--features=cpu"];
+    cargoTestFlags = ["--features=cpu"];
+  };
   stemWorker = pkgs.writeShellScript "reaper-stems" ''
     set -eu
     cd -- "$1"
@@ -176,7 +170,31 @@
     export XDG_CACHE_HOME="''${XDG_CACHE_HOME:-$HOME/.cache}/reaper-stems"
     mkdir -p "$XDG_CACHE_HOME/demucs-rs"
     ln -sfn ${stemModel} "$XDG_CACHE_HOME/demucs-rs/htdemucs_6s.safetensors"
-    ${lib.getExe demucs} -m htdemucs_6s -o . mix.wav
+    mode="$2"
+    args=(-m htdemucs_6s --stems "$3" -o . mix.wav)
+    failed="$XDG_CACHE_HOME/gpu-failed"
+    # Skip Mesa's software Vulkan driver. The native CPU build is much faster.
+    export VK_LOADER_DRIVERS_DISABLE="*lvp*''${VK_LOADER_DRIVERS_DISABLE:+,$VK_LOADER_DRIVERS_DISABLE}"
+
+    if [[ "$mode" == Auto && -f "$failed" ]]; then
+      echo "Skipping GPU after an earlier failure."
+      mode=CPU
+    fi
+    if [[ "$mode" != CPU ]]; then
+      echo "Trying GPU"
+      if ${lib.getExe pkgs.demucs-rs} "''${args[@]}"; then
+        rm -f -- "$failed"
+      else
+        touch "$failed"
+        if [[ "$mode" == GPU ]]; then exit 1; fi
+        echo "GPU failed. Retrying on CPU."
+        mode=CPU
+      fi
+    fi
+    if [[ "$mode" == CPU ]]; then
+      echo "Using CPU"
+      ${lib.getExe demucsCpu} "''${args[@]}"
+    fi
     rm -- mix.wav
     trap - EXIT
     echo done > status
