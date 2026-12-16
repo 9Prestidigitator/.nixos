@@ -17,10 +17,13 @@
   plugins = whichKey "plugins" "Plugins" [
     (submenu "i" "Insert plugin" insertPlugin)
     (picker "o" "Toggle Track FX" "fx")
-    (picker "q" "Find installed FX" "plugins")
+    (picker "b" "Toggle FX bypass" "bypass")
+    (picker "d" "Toggle FX offline" "offline")
+    (picker "D" "Delete FX" "delete")
   ];
 
   insertPlugin = [
+    (picker "q" "Find installed FX" "plugins")
     (action "p" "Open FX browser" 40271)
     (plugin "T" "TONE3000" "VST3: TONE3000 (TONE3000)")
     (plugin "s" "Serum 2" "VST3i: Serum 2 (Xfer Records)")
@@ -37,10 +40,12 @@
   ];
 
   items = whichKey "items" "Items" [
+    (action "i" "Split at playhead" 40012)
     (action "m" "Insert MIDI item" 40214)
   ];
 
   scriptsMenu = whichKey "scripts" "Scripts" [
+    (action "l" "Export Logic project" "_RS_export_logic")
     (action "i" "Render selected DIs" "_RS_render_di")
     (submenu "c" "Track colors" [
       (action "c" "Random SWS palette color" "_SWS_TRACKRANDCOL")
@@ -79,10 +84,11 @@
     (boundary "l" "Set time selection end" "right")
     (action "a" "Cycle folder collapsed state" 1042)
     (action "f" "Cycle track folder state" 1041)
-    (action "s" "H-zoom to item selection" "_SWS_HZOOMITEMS")
-    (action "t" "H-zoom to time selection" "_SWS_TOGZOOMHORIZ_TSEL")
+    (action "s" "H-zoom to item selection" "_RS_fit_items")
+    (action "t" "H-zoom to time selection" "_RS_fit_time")
     (action "z" "Fit whole project" "_RS_fit_project")
-    (action "Z" "Fit selected tracks vertically" "_SWS_VZOOMFIT")
+    (action "Z" "Fit selected tracks vertically" "_RS_fit_selected")
+    (action "n" "Toggle track height lock" 42336)
     (action "b" "Toggle follow playhead" 40036)
     (action "B" "Toggle continuous scrolling" 41817)
   ];
@@ -113,6 +119,17 @@
   previousItem = itemMotion "previous" "Previous item start on current track";
   itemEnd = itemMotion "ending" "Current or next item end on current track";
 
+  fit = target: command: {
+    path = "User/fit-${target}.lua";
+    commandId = "RS_fit_${target}";
+    description = "Fit ${target} preserving locked track heights";
+    source = pkgs.writeText "fit-${target}.lua" ''
+      local wholeProject = ${lib.boolToString (target == "project")}
+      local command = "${command}"
+      ${builtins.readFile ../_scripts/fit-project.lua}
+    '';
+  };
+
   gridMotion = mode: direction: let
     name = "grid_${mode}_${direction}";
   in {
@@ -128,8 +145,20 @@
   fineRight = gridMotion "fine" "right";
   expandLeft = gridMotion "expand" "left";
   expandRight = gridMotion "expand" "right";
+  expandFineLeft = gridMotion "expand_fine" "left";
+  expandFineRight = gridMotion "expand_fine" "right";
 
   font = config.programs.reaper.swell.colortheme.settings.default_font_face;
+
+  logicWriter = pkgs.fetchzip {
+    url = "https://codeload.github.com/jonkubis/LogicProFormatWriter/tar.gz/9e1e52a79f7c4c558020c1fa64cd4685a937babe";
+    extension = "tar.gz";
+    hash = "sha256-QyifvGZC6ZamKkiFwBRlW+i1kCaLtsZEyG1bcZDXfM0=";
+  };
+  exportLogic = pkgs.writeShellScript "export-logic" ''
+    export PYTHONPATH=${logicWriter}
+    exec ${lib.getExe pkgs.python3} -sB ${../_scripts/export-logic.py} "$@"
+  '';
 
   whichKey = name: title: entries: {
     path = "User/which-key-${name}.lua";
@@ -170,12 +199,12 @@ in {
         # Grid navigation and time selection
         H = 40646;
         L = 40647;
-        "Shift+H" = "_${fineLeft.commandId}";
-        "Shift+L" = "_${fineRight.commandId}";
+        "Ctrl+H" = "_${fineLeft.commandId}";
+        "Ctrl+L" = "_${fineRight.commandId}";
         "Alt+H" = "_${expandLeft.commandId}";
         "Alt+L" = "_${expandRight.commandId}";
-        "Ctrl+H" = "_${expandLeft.commandId}";
-        "Ctrl+L" = "_${expandRight.commandId}";
+        "Ctrl+Alt+H" = "_${expandFineLeft.commandId}";
+        "Ctrl+Alt+L" = "_${expandFineRight.commandId}";
 
         # Track navigation
         J = 40285;
@@ -274,6 +303,15 @@ in {
     scripts = [
       scriptsMenu
       {
+        path = "User/export-logic.lua";
+        commandId = "RS_export_logic";
+        description = "Export Logic Pro project with rendered tracks";
+        source = pkgs.writeText "export-logic.lua" ''
+          local writer = "${exportLogic}"
+          ${builtins.readFile ../_scripts/export-logic.lua}
+        '';
+      }
+      {
         path = "User/render-di.lua";
         commandId = "RS_render_di";
         description = "Render selected tracks as dry DIs";
@@ -285,6 +323,8 @@ in {
       fineRight
       expandLeft
       expandRight
+      expandFineLeft
+      expandFineRight
       nextItem
       previousItem
       itemEnd
@@ -294,12 +334,10 @@ in {
         description = "Color tracks between selected endpoints";
         source = ../_scripts/track-color-span.lua;
       }
-      {
-        path = "User/fit-project.lua";
-        commandId = "RS_fit_project";
-        description = "Fit project horizontally and vertically";
-        source = ../_scripts/fit-project.lua;
-      }
+      (fit "project" "_SWS_VZOOMFIT")
+      (fit "selected" "_SWS_VZOOMFIT")
+      (fit "items" "_SWS_HZOOMITEMS")
+      (fit "time" "_SWS_TOGZOOMHORIZ_TSEL")
       record
       view
       trackTemplates

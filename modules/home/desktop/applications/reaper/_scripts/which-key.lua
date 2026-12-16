@@ -35,7 +35,8 @@ end
 local function candidates(kind)
   local items = {}
   local track = r.GetSelectedTrack(0, 0)
-  if (kind == "fx" or kind == "plugins") and not track then return items, "Select a track first." end
+  local trackFX = kind == "fx" or kind == "bypass" or kind == "offline" or kind == "delete"
+  if (trackFX or kind == "plugins") and not track then return items, "Select a track first." end
 
   if kind == "templates" then
     templates(items, "")
@@ -49,10 +50,16 @@ local function candidates(kind)
       items[#items + 1] = {label = label, fx = name}
       i = i + 1
     end
-  elseif kind == "fx" then
+  elseif trackFX then
     for index = 0, r.TrackFX_GetCount(track) - 1 do
       local _, name = r.TrackFX_GetFXName(track, index, "")
-      items[#items + 1] = {label = fxLabel(name), track = track}
+      local status = ""
+      if r.TrackFX_GetOffline(track, index) then status = " [offline]"
+      elseif not r.TrackFX_GetEnabled(track, index) then status = " [bypassed]" end
+      items[#items + 1] = {
+        label = fxLabel(name), status = status, track = track,
+        guid = r.TrackFX_GetFXGUID(track, index),
+      }
     end
   else
     for index = 0, r.CountTracks(0) - 1 do
@@ -70,7 +77,7 @@ local function candidates(kind)
   end
   local empty = {fx="This track has no FX.", tracks="No tracks in project.",
     plugins="No installed FX found.", templates="No track templates found."}
-  return items, empty[kind]
+  return items, trackFX and empty.fx or empty[kind]
 end
 
 -- Skip only the prefix shared by every visible candidate.
@@ -124,6 +131,18 @@ local function choose(item)
   if not r.ValidatePtr2(0, item.track, "MediaTrack*") then return end
   if picker == "tracks" then
     selectTrack(item.track, true)
+  elseif r.TrackFX_GetFXGUID(item.track, item.index) ~= item.guid then
+    r.ShowMessageBox("The FX chain changed. Choose the plugin again.", title, 0)
+  elseif picker == "bypass" then
+    r.TrackFX_SetEnabled(item.track, item.index, not r.TrackFX_GetEnabled(item.track, item.index))
+    r.Undo_OnStateChange("Toggle bypass: " .. item.label)
+  elseif picker == "offline" then
+    r.TrackFX_SetOffline(item.track, item.index, not r.TrackFX_GetOffline(item.track, item.index))
+    r.Undo_OnStateChange("Toggle offline: " .. item.label)
+  elseif picker == "delete" then
+    if r.TrackFX_Delete(item.track, item.index) then
+      r.Undo_OnStateChange("Delete FX: " .. item.label)
+    end
   elseif r.TrackFX_GetFloatingWindow(item.track, item.index) then
     r.TrackFX_Show(item.track, item.index, 2)
   elseif r.TrackFX_GetChainVisible(item.track) == item.index then
@@ -219,7 +238,7 @@ local function draw()
     gfx.drawstr(digit .. entry.key)
     gfx.x = 76
     gfx.set(1, 1, 1, 1)
-    gfx.drawstr(entry.label)
+    gfx.drawstr(entry.label .. (entry.status or ""))
   end
   gfx.set(0.7, 0.7, 0.7, 1)
   gfx.x, gfx.y = 16, 10 + rows * 28
