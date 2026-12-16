@@ -1,6 +1,12 @@
 {reaperMenus, ...}: {
   programs.reaper = {
     menus = {
+      "Empty TCP area toolbar" = {
+        kind = "toolbar";
+        # An empty list restores REAPER’s default add-track button.
+        entries = [reaperMenus.divider];
+      };
+
       "${reaperMenus.toolbars.main}".entries = [
         {
           action = 40021;

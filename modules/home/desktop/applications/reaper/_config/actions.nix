@@ -33,12 +33,14 @@
   motions = map repeatable [
     (action "b" "Previous item" "_${previousItem.commandId}")
     (action "e" "Item end" "_${itemEnd.commandId}")
-    (action "h" "Grid left" 40646)
-    (action "j" "Next track" 40285)
-    (action "J" "Extend selection down" 40287)
-    (action "k" "Previous track" 40286)
-    (action "K" "Extend selection up" 40288)
-    (action "l" "Grid right" 40647)
+    (action "h" "Grid left" "_${gridLeft.commandId}")
+    (action "H" "Back one measure" 40840)
+    (action "j" "Next track" "_${nextTrack.commandId}")
+    (action "J" "Extend selection down" "_${extendDown.commandId}")
+    (action "k" "Previous track" "_${previousTrack.commandId}")
+    (action "K" "Extend selection up" "_${extendUp.commandId}")
+    (action "l" "Grid right" "_${gridRight.commandId}")
+    (action "L" "Forward one measure" 40839)
     (action "w" "Next item" "_${nextItem.commandId}")
   ];
   shortcut = key:
@@ -161,7 +163,9 @@
     ++ map (op: (submenu op.key op.label (operatorEntries op)) // {operator = op.name;}) operators
     ++ [
       (repeatable (action "C-h" "Back half a grid division" "_${fineLeft.commandId}"))
+      (repeatable (action "C-H" "Jog left one pixel" "_custom_jog_left"))
       (repeatable (action "C-l" "Forward half a grid division" "_${fineRight.commandId}"))
+      (repeatable (action "C-L" "Jog right one pixel" "_custom_jog_right"))
       ((submenu "z" "View" viewEntries) // {operator = "view";})
       ((submenu "v" "Visual selection" (visualEntries "v")) // {visual = "range";})
       ((submenu "V" "Visual loop" (visualEntries "V")) // {visual = "loop";})
@@ -253,9 +257,9 @@
   view = whichKey "view" "View" viewEntries;
   viewEntries =
     objectMenus
-    ++ rangeMotions
     ++ trackMotions false
-    ++ builtins.filter (entry: !(builtins.elem entry.key ["^" "$"])) timelineMotions
+    ++ builtins.filter (entry: entry.key != "t") rangeMotions
+    ++ builtins.filter (entry: !(builtins.elem entry.key ["^" "$" "b" "e"])) timelineMotions
     ++ [
       {
         key = "^";
@@ -270,9 +274,14 @@
       (boundary "[" "Set loop start" "left")
       (boundary "]" "Set loop end" "right")
       (action "f" "Cycle track folder state" 1041)
-      (target "s" "Fit selected items" "selectedItems")
-      (target "z" "Fit whole project" "project")
-      (target "Z" "Fit selected track heights" "selectedTracks")
+      (target "b" "Active track at bottom" "alignBottom")
+      (target "e" "Cursor at right edge" "alignRight")
+      (submenu "m" "Fit timeline motion" (timelineMotions ++ rangeMotions))
+      (target "s" "Cursor at left edge" "alignLeft")
+      (target "S" "Fit selected items" "selectedItems")
+      (target "t" "Active track at top" "alignTop")
+      (target "z" "Center cursor and track" "center")
+      (target "Z" "Fit selected tracks vertically" "selectedTracks")
       (action "n" "Toggle track height lock" 42336)
       (action "F" "Toggle follow playhead" 40036)
       (action "B" "Toggle continuous scrolling" 41817)
@@ -306,6 +315,8 @@
     path = "User/item-${motion}.lua";
     commandId = "RS_item_${motion}";
     source = pkgs.writeText "item-${motion}.lua" ''
+      local r = reaper
+      ${trackNavigation}
       local motion = "${motion}"
       ${builtins.readFile ../_scripts/item-motion.lua}
     '';
@@ -333,6 +344,8 @@
       ${builtins.readFile ../_scripts/grid-motion.lua}
     '';
   };
+  gridLeft = gridMotion "move" "left";
+  gridRight = gridMotion "move" "right";
   fineLeft = gridMotion "fine" "left";
   fineRight = gridMotion "fine" "right";
   expandLeft = gridMotion "expand" "left";
@@ -400,18 +413,31 @@
     exec ${lib.getExe pkgs.python3} -sB ${../_scripts/export-logic.py} "$@"
   '';
 
-  activeTrack = ''
-    local function activeTrack()
-      local track = r.GetLastTouchedTrack()
-      if not track or not r.IsTrackSelected(track) or track == r.GetMasterTrack(0) then
-        track = r.GetSelectedTrack(0, 0)
-      end
-      return track
-    end
-  '';
+  trackNavigation = builtins.readFile ../_scripts/track-navigation.lua;
+  moveTrack = name: direction: extend: {
+    path = "User/${name}.lua";
+    commandId = "RS_${name}";
+    description = "Navigate visible tracks: ${name}";
+    source = pkgs.writeText "${name}.lua" ''
+      local r = reaper
+      ${trackNavigation}
+      local current = activeTrack() or visibleParent(r.GetSelectedTrack(0, 0))
+      local index = current and trackIndex(current) or ${
+        if direction == "trackDown"
+        then "-1"
+        else "r.CountTracks(0)"
+      }
+      local destination = trackDestination(index, "${direction}", 1)
+      if destination ~= index then focusTrack(r.GetTrack(0, destination), ${lib.boolToString extend}) end
+    '';
+  };
+  nextTrack = moveTrack "next_track" "trackDown" false;
+  previousTrack = moveTrack "previous_track" "trackUp" false;
+  extendDown = moveTrack "extend_down" "trackDown" true;
+  extendUp = moveTrack "extend_up" "trackUp" true;
   itemAtCursor = ''
     local r = reaper
-    ${activeTrack}
+    ${trackNavigation}
     local function openItem(position, command, midiOnly)
       local track = activeTrack()
       if not track then return end
@@ -433,13 +459,13 @@
   '';
   trackCursor = pkgs.writeText "track-cursor.lua" ''
     local r = reaper
-    ${activeTrack}
+    ${trackNavigation}
     ${builtins.readFile ../_scripts/track-cursor.lua}
   '';
   editor = pkgs.writeText "reaper-operators.lua" ''
     ${gridSteps}
     ${builtins.readFile ../_scripts/motions.lua}
-    ${activeTrack}
+    ${trackNavigation}
     ${builtins.readFile ../_scripts/objects.lua}
     ${builtins.readFile ../_scripts/fit-project.lua}
     ${builtins.readFile ../_scripts/operators.lua}
@@ -458,6 +484,8 @@
     commandId = "RS_which_key_${lib.replaceStrings ["-"] ["_"] name}";
     description = "Which-key: ${title}";
     source = pkgs.writeText "which-key-${name}.lua" ''
+      local r = reaper
+      ${trackNavigation}
       local title = ${lib.generators.toLua {} title}
       local fontFace = ${lib.generators.toLua {} font}
       local entries = ${lib.generators.toLua {} (sortBindings entries)}
@@ -526,6 +554,8 @@ in {
           # Grid navigation and time selection
           "Ctrl+H" = "_${fineLeft.commandId}";
           "Ctrl+L" = "_${fineRight.commandId}";
+          "Ctrl+Shift+H" = "_custom_jog_left";
+          "Ctrl+Shift+L" = "_custom_jog_right";
           "Alt+H" = "_${expandLeft.commandId}";
           "Alt+L" = "_${expandRight.commandId}";
           "Ctrl+Alt+H" = "_${expandFineLeft.commandId}";
@@ -593,6 +623,19 @@ in {
     ];
 
     customActions = [
+      # One arrange-view pixel, followed by a one-shot scrub at the new position.
+      {
+        name = "Jog left one pixel";
+        commandId = "custom_jog_left";
+        actions = [40104 43594];
+        section = 0;
+      }
+      {
+        name = "Jog right one pixel";
+        commandId = "custom_jog_right";
+        actions = [40105 43594];
+        section = 0;
+      }
       {
         name = "Enable fixed lanes and start a new comp";
         commandId = "custom_start_comp";
@@ -663,14 +706,14 @@ in {
           description = "Clear time selection, keep active track, then clear tracks";
           source = pkgs.writeText "clear-selection.lua" ''
             local r = reaper
-            ${activeTrack}
+            ${trackNavigation}
             local start, finish = r.GetSet_LoopTimeRange(false, false, 0, 0, false)
             local selected = r.CountSelectedTracks2(0, true)
             if finish > start then
               r.Main_OnCommand(r.NamedCommandLookup("_XENAK_REMOVETIMESEL"), 0)
             elseif selected > 1 then
               r.SetTrackSelected(r.GetMasterTrack(0), false)
-              r.SetOnlyTrackSelected(activeTrack())
+              focusTrack(activeTrack() or visibleParent(r.GetSelectedTrack(0, 0)))
             elseif selected == 1 then
               r.Main_OnCommand(40297, 0) -- Unselect all tracks
               r.SetTrackSelected(r.GetMasterTrack(0), false)
@@ -682,11 +725,9 @@ in {
           commandId = "RS_last_track";
           description = "Go to last track";
           source = pkgs.writeText "last-track.lua" ''
-            local count = reaper.CountTracks(0)
-            if count == 0 then return end
-            reaper.SetOnlyTrackSelected(reaper.GetTrack(0, count - 1))
-            reaper.Main_OnCommand(40914, 0)
-            reaper.Main_OnCommand(40913, 0)
+            local r = reaper
+            ${trackNavigation}
+            focusTrack(numberedTrack(r.CountTracks(0) - 1))
           '';
         }
         {
@@ -708,8 +749,13 @@ in {
           description = "Insert MIDI items on selected tracks";
           source = pkgs.writeText "insert-midi.lua" ''
             local r = reaper
-            local count = r.CountSelectedTracks(0)
-            if count == 0 then return end
+            ${trackNavigation}
+            local tracks = {}
+            for i = 0, r.CountSelectedTracks(0) - 1 do
+              local track = r.GetSelectedTrack(0, i)
+              if visibleTrack(track) then tracks[#tracks + 1] = track end
+            end
+            if #tracks == 0 then return end
 
             local start, finish = r.GetSet_LoopTimeRange(false, false, 0, 0, false)
             local sourceTrack
@@ -718,6 +764,11 @@ in {
             r.SelectAllMediaItems(0, false)
             if finish <= start then
               -- Let REAPER choose the default length at the current tempo and meter.
+              if #tracks < r.CountSelectedTracks(0) then
+                r.SetOnlyTrackSelected(activeTrack())
+                r.Main_OnCommand(40914, 0)
+                for _, track in ipairs(tracks) do r.SetTrackSelected(track, true) end
+              end
               r.Main_OnCommand(40214, 0)
               local item = r.GetSelectedMediaItem(0, 0)
               if item then
@@ -727,8 +778,7 @@ in {
               end
             end
             if finish > start then
-              for i = 0, count - 1 do
-                local track = r.GetSelectedTrack(0, i)
+              for _, track in ipairs(tracks) do
                 if track ~= sourceTrack then
                   local item = r.CreateNewMIDIItemInProj(track, start, finish, false)
                   if item then r.SetMediaItemSelected(item, true) end
@@ -816,6 +866,12 @@ in {
 
         goTo
         items
+        nextTrack
+        previousTrack
+        extendDown
+        extendUp
+        gridLeft
+        gridRight
         fineLeft
         fineRight
         expandLeft

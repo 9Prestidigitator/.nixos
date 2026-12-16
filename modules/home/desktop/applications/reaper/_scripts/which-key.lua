@@ -1,4 +1,3 @@
-local r = reaper
 local picker, history, page = entries.picker, {}, 0
 local numbered, pickerCount = false, nil
 local finishKey
@@ -62,7 +61,7 @@ end
 
 local function candidates(kind)
   local items = {}
-  local track = r.GetSelectedTrack(0, 0)
+  local track = activeTrack()
   local trackFX = kind == "fx" or kind == "bypass" or kind == "offline" or kind == "delete"
   if (trackFX or kind == "plugins") and not track then return items, "Select a track first." end
 
@@ -92,8 +91,10 @@ local function candidates(kind)
   else
     for index = 0, r.CountTracks(0) - 1 do
       local tr = r.GetTrack(0, index)
-      local _, name = r.GetTrackName(tr)
-      items[#items + 1] = {label = name, track = tr}
+      if visibleTrack(tr) then
+        local _, name = r.GetTrackName(tr)
+        items[#items + 1] = {label = name, track = tr}
+      end
     end
   end
   if kind == "plugins" or kind == "templates" then
@@ -142,11 +143,9 @@ local function hints(items)
   end
 end
 
-local function selectTrack(track, center)
-  r.SetOnlyTrackSelected(track)
-  r.Main_OnCommand(40914, 0)
-  r.Main_OnCommand(40913, 0)
-  if not center or not r.JS_Window_GetScrollInfo then return end
+local function centerTrack(track)
+  focusTrack(track)
+  if not r.JS_Window_GetScrollInfo then return end
   local view = r.JS_Window_FindChildByID(r.GetMainHwnd(), 1000)
   if not view then return end
   local ok, scroll, height = r.JS_Window_GetScrollInfo(view, "v")
@@ -160,7 +159,7 @@ end
 local function choose(item)
   if not r.ValidatePtr2(0, item.track, "MediaTrack*") then return end
   if picker == "tracks" then
-    selectTrack(item.track, true)
+    centerTrack(item.track)
   elseif r.TrackFX_GetFXGUID(item.track, item.index) ~= item.guid then
     r.ShowMessageBox("The FX chain changed. Choose the plugin again.", title, 0)
   elseif picker == "bypass" then
@@ -207,10 +206,7 @@ local function execute(entry)
   end
 
   if entry.target then
-    local tracks = r.CountTracks(0)
-    if tracks == 0 then return end
-    local index = math.min(count(), tracks) - 1
-    selectTrack(reaper.GetTrack(0, index), false)
+    focusTrack(numberedTrack(count() - 1))
     return
   end
 
@@ -225,7 +221,7 @@ local function execute(entry)
   end
 
   if entry.fx then
-    local track = reaper.GetSelectedTrack(0, 0)
+    local track = activeTrack()
     if not track then
       reaper.ShowMessageBox("Select a track first.", title, 0)
     elseif reaper.TrackFX_AddByName(track, entry.fx, false, -1) < 0 then
@@ -410,8 +406,8 @@ local function handle(key)
   local mods = gfx.mouse_cap or 0
   local chord
   if not picker then
-    if (mods & 4) ~= 0 and (key == 8 or key == 104) then chord = "C-h"
-    elseif key == 12 or ((mods & 4) ~= 0 and key == 108) then chord = "C-l"
+    if (mods & 4) ~= 0 and (key == 8 or key == 104) then chord = (mods & 8) ~= 0 and "C-H" or "C-h"
+    elseif key == 12 or ((mods & 4) ~= 0 and key == 108) then chord = (mods & 8) ~= 0 and "C-L" or "C-l"
     elseif key == 330 or ((mods & 16) ~= 0 and key == 106) then chord = "A-j"
     elseif key == 331 or ((mods & 16) ~= 0 and key == 107) then chord = "A-k" end
   end

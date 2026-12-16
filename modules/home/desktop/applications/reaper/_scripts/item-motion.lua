@@ -1,6 +1,4 @@
-local r = reaper
-local track = r.GetLastTouchedTrack()
-if not track or not r.IsTrackSelected(track) then track = r.GetSelectedTrack(0, 0) end
+local track = activeTrack()
 if not track then return end
 
 local cursor = r.GetCursorPosition()
