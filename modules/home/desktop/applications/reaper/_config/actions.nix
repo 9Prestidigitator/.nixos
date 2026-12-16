@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  osConfig,
   pkgs,
   reaperActions,
   ...
@@ -166,6 +167,11 @@
     export XDG_CACHE_HOME="''${XDG_CACHE_HOME:-$HOME/.cache}/reaper-stems"
     mkdir -p "$XDG_CACHE_HOME/demucs-rs"
     ln -sfn ${stemModel} "$XDG_CACHE_HOME/demucs-rs/htdemucs_6s.safetensors"
+    ${lib.optionalString (osConfig.networking.hostName == "papyr") ''
+      # Papyr's Intel Vulkan driver loses the device during inference.
+      export VK_DRIVER_FILES=${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json
+      echo "Using Mesa Lavapipe (CPU)"
+    ''}
     ${lib.getExe pkgs.demucs-rs} -m htdemucs_6s -o . mix.wav
     rm -- mix.wav
     trap - EXIT
