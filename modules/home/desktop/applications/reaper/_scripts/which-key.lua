@@ -1,30 +1,76 @@
 local r = reaper
 local picker, history, page = entries.picker, {}, 0
 local pageSize = 16
+local homeRowKeys = "asdfghjklqwertyuiopzxcvbnm"
 local formats = {VST=true, VST3=true, CLAP=true, JS=true, LV2=true, AU=true, DX=true}
+
+local function fxLabel(name)
+  local format, rest = name:match("^([%w]+):%s*(.+)$")
+  if format and formats[(format:gsub("i$", ""))] then return rest, format end
+  return name, nil
+end
+
+local function templates(items, folder)
+  local dir = r.GetResourcePath() .. "/TrackTemplates/" .. folder
+  local i = 0
+  while true do
+    local file = r.EnumerateFiles(dir, i)
+    if not file then break end
+    if file:lower():match("%.rtracktemplate$") then
+      local label = file:gsub("%.[^.]+$", "")
+      if folder ~= "" then label = label .. "  ·  " .. folder end
+      items[#items + 1] = {label = label, file = folder .. file}
+    end
+    i = i + 1
+  end
+  i = 0
+  while true do
+    local sub = r.EnumerateSubdirectories(dir, i)
+    if not sub then break end
+    templates(items, folder .. sub .. "/")
+    i = i + 1
+  end
+end
 
 local function candidates(kind)
   local items = {}
   local track = r.GetSelectedTrack(0, 0)
-  if kind == "fx" and not track then return items, "Select a track first." end
+  if (kind == "fx" or kind == "plugins") and not track then return items, "Select a track first." end
 
-  local count = kind == "fx" and r.TrackFX_GetCount(track) or r.CountTracks(0)
-  for index = 0, count - 1 do
-    local label
-    if kind == "fx" then
-      local _, name = r.TrackFX_GetFXName(track, index, "")
-      local format, rest = name:match("^([%w]+):%s*(.+)$")
-      label = format and formats[(format:gsub("i$", ""))] and rest or name
-    else
-      track = r.GetTrack(0, index)
-      label = select(2, r.GetTrackName(track))
+  if kind == "templates" then
+    templates(items, "")
+  elseif kind == "plugins" then
+    local i = 0
+    while true do
+      local ok, name = r.EnumInstalledFX(i)
+      if not ok then break end
+      local label, format = fxLabel(name)
+      if format then label = label .. "  ·  " .. format end
+      items[#items + 1] = {label = label, fx = name}
+      i = i + 1
     end
-    items[#items + 1] = {
-      track = track, index = index, label = label,
-      letters = label:lower():gsub("[^a-z]", ""),
-    }
+  elseif kind == "fx" then
+    for index = 0, r.TrackFX_GetCount(track) - 1 do
+      local _, name = r.TrackFX_GetFXName(track, index, "")
+      items[#items + 1] = {label = fxLabel(name), track = track}
+    end
+  else
+    for index = 0, r.CountTracks(0) - 1 do
+      local tr = r.GetTrack(0, index)
+      local _, name = r.GetTrackName(tr)
+      items[#items + 1] = {label = name, track = tr}
+    end
   end
-  return items, kind == "fx" and "This track has no FX." or "No tracks in project."
+  if kind == "plugins" or kind == "templates" then
+    table.sort(items, function(a, b) return a.label:lower() < b.label:lower() end)
+  end
+  for i, item in ipairs(items) do
+    item.index = i - 1
+    item.letters = item.label:lower():gsub("[^a-z]", "")
+  end
+  local empty = {fx="This track has no FX.", tracks="No tracks in project.",
+    plugins="No installed FX found.", templates="No track templates found."}
+  return items, empty[kind]
 end
 
 -- Skip only the prefix shared by every visible candidate.
@@ -46,10 +92,10 @@ local function hints(items)
   for _, item in ipairs(items) do
     used[item.key] = true
   end
-  local spare = ("asdfghjklqwertyuiopzxcvbnm"):gsub(".", function(c)
+  local spare = homeRowKeys:gsub(".", function(c)
     return used[c] and "" or c
   end)
-  if spare == "" then spare = "abcdefghijklmnopqrstuvwxyz" end
+  if spare == "" then spare = homeRowKeys end
   local n = 0
   for _, item in ipairs(items) do
     if item.key == "" then
@@ -88,6 +134,15 @@ local function choose(item)
 end
 
 local function execute(entry)
+  if entry.edge then
+    local cursor = r.GetCursorPosition()
+    local playing = (r.GetPlayState() & 1) ~= 0
+    if playing then r.SetEditCurPos(r.GetPlayPosition(), false, false) end
+    r.Main_OnCommand(entry.edge == "left" and 40625 or 40626, 0)
+    if playing then r.SetEditCurPos(cursor, false, false) end
+    return
+  end
+
   if entry.target then
     local count = reaper.CountTracks(0)
     if count == 0 then return end
@@ -197,7 +252,8 @@ local function handle(key)
     end
     if #matches == 1 then
       gfx.quit()
-      choose(matches[1])
+      local item = matches[1]
+      if item.file or item.fx then execute(item) else choose(item) end
       return true
     elseif #matches > 1 then
       history[#history + 1] = entries

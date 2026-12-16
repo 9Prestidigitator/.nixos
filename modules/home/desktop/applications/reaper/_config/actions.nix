@@ -7,12 +7,20 @@
 }: let
   trackTemplates = whichKey "track-templates" "Tracks" [
     (action "t" "New empty track" 40001)
+    (action "T" "New track above" "_SWS_INSRTTRKABOVE")
+    (picker "q" "Find track template" "templates")
     (action "r" "Rename last track" 40696)
     (template "g" "Guitar Template" "rec_guitar.RTrackTemplate")
     (template "G" "Guitar Template (432 Hz)" "rec_guitar_432.RTrackTemplate")
   ];
 
-  insertPlugin = whichKey "plugins" "Add Track FX" [
+  plugins = whichKey "plugins" "Plugins" [
+    (submenu "i" "Insert plugin" insertPlugin)
+    (picker "o" "Toggle Track FX" "fx")
+    (picker "q" "Find installed FX" "plugins")
+  ];
+
+  insertPlugin = [
     (action "p" "Open FX browser" 40271)
     (plugin "T" "TONE3000" "VST3: TONE3000 (TONE3000)")
     (plugin "s" "Serum 2" "VST3i: Serum 2 (Xfer Records)")
@@ -28,7 +36,9 @@
     (cockos "R" "ReaVerb")
   ];
 
-  openPlugin = whichKey "open-plugin" "Toggle Track FX" {picker = "fx";};
+  items = whichKey "items" "Items" [
+    (action "m" "Insert MIDI item" 40214)
+  ];
 
   scriptsMenu = whichKey "scripts" "Scripts" [
     (action "i" "Render selected DIs" "_RS_render_di")
@@ -40,11 +50,7 @@
   ];
 
   goTo = whichKey "go-to" "Go to" [
-    {
-      key = "q";
-      label = "Find track";
-      picker = "tracks";
-    }
+    (picker "q" "Find track" "tracks")
     (jump "g" "First track" "first")
     (jump "G" "Last track" "last")
     (action "l" "Toggle Lane Visibility" 42638)
@@ -53,6 +59,7 @@
   ];
 
   windows = [
+    (action "g" "Snap/grid settings" 40071)
     (action "r" "Render" 40015)
     (action "t" "Tap Tempo" "_RSfc9d5d2c7b02b7984564819f689b3bbf279dae50")
     (action "m" "Metronome settings" 40363)
@@ -68,6 +75,8 @@
   ];
 
   view = whichKey "view" "View" [
+    (boundary "h" "Set time selection start" "left")
+    (boundary "l" "Set time selection end" "right")
     (action "a" "Cycle folder collapsed state" 1042)
     (action "f" "Cycle track folder state" 1041)
     (action "s" "H-zoom to item selection" "_SWS_HZOOMITEMS")
@@ -79,6 +88,11 @@
   ];
 
   jump = key: label: target: {inherit key label target;};
+  picker = key: label: kind: {
+    inherit key label;
+    picker = kind;
+  };
+  boundary = key: label: edge: {inherit key label edge;};
   submenu = key: label: children: {inherit key label children;};
   action = key: label: command: {inherit key label command;};
   template = key: label: file: {inherit key label file;};
@@ -99,6 +113,22 @@
   previousItem = itemMotion "previous" "Previous item start on current track";
   itemEnd = itemMotion "ending" "Current or next item end on current track";
 
+  gridMotion = mode: direction: let
+    name = "grid_${mode}_${direction}";
+  in {
+    path = "User/${name}.lua";
+    commandId = "RS_${name}";
+    description = "Grid: ${mode} ${direction}";
+    source = pkgs.writeText "${name}.lua" ''
+      local mode, direction = "${mode}", "${direction}"
+      ${builtins.readFile ../_scripts/grid-motion.lua}
+    '';
+  };
+  fineLeft = gridMotion "fine" "left";
+  fineRight = gridMotion "fine" "right";
+  expandLeft = gridMotion "expand" "left";
+  expandRight = gridMotion "expand" "right";
+
   font = config.programs.reaper.swell.colortheme.settings.default_font_face;
 
   whichKey = name: title: entries: {
@@ -118,8 +148,8 @@ in {
       main = {
         "/" = "_${scriptsMenu.commandId}";
         T = "_${trackTemplates.commandId}";
-        P = "_${insertPlugin.commandId}";
-        O = "_${openPlugin.commandId}";
+        I = "_${items.commandId}";
+        P = "_${plugins.commandId}";
         R = "_${record.commandId}";
         G = "_${goTo.commandId}";
         Z = "_${view.commandId}";
@@ -137,11 +167,17 @@ in {
         "^" = 40042;
         "$" = 40043;
 
-        # Move between measure boundaries and tracks
-        H = 41041;
-        L = 41040;
-        "Shift+H" = 40230;
-        "Shift+L" = 40231;
+        # Grid navigation and time selection
+        H = 40646;
+        L = 40647;
+        "Shift+H" = "_${fineLeft.commandId}";
+        "Shift+L" = "_${fineRight.commandId}";
+        "Alt+H" = "_${expandLeft.commandId}";
+        "Alt+L" = "_${expandRight.commandId}";
+        "Ctrl+H" = "_${expandLeft.commandId}";
+        "Ctrl+L" = "_${expandRight.commandId}";
+
+        # Track navigation
         J = 40285;
         K = 40286;
         "Shift+J" = 40287;
@@ -244,6 +280,11 @@ in {
         source = ../_scripts/render-di.lua;
       }
       goTo
+      items
+      fineLeft
+      fineRight
+      expandLeft
+      expandRight
       nextItem
       previousItem
       itemEnd
@@ -262,8 +303,7 @@ in {
       record
       view
       trackTemplates
-      insertPlugin
-      openPlugin
+      plugins
       {
         path = "User/random-selected-track-color-gradient.lua";
         commandId = "RS_random_selected_track_color_gradient";
