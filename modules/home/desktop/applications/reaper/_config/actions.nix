@@ -360,7 +360,6 @@ in {
           "Ctrl+=" = 40111;
           "Ctrl+-" = 40112;
 
-          # Project start and end
           "^" = 40042;
           "$" = 40043;
           "[" = 40630;
@@ -380,8 +379,6 @@ in {
 
           # Media item/take properties
           F3 = 41589;
-          # Insert MIDI item
-          "Ctrl+Shift+I" = 40214;
 
           # Toggle master track visibility
           M = 41610;
