@@ -1,0 +1,35 @@
+-- One arrange-view overlay follows the active track across actions and project tabs.
+if not r.JS_Composite then return end
+
+local function start()
+  local view = r.JS_Window_FindChildByID(r.GetMainHwnd(), 1000)
+  if not view then return end
+  local marker = r.JS_LICE_CreateBitmap(true, 1, 1)
+  if not marker then return end
+  r.JS_LICE_Clear(marker, 0xff9fc5bc)
+  r.atexit(function()
+    if r.JS_Window_IsWindow(view) then r.JS_Composite_Unlink(view, marker, true) end
+    r.JS_LICE_DestroyBitmap(marker)
+  end)
+
+  local y, height = 0, 0
+  local function update()
+    if not r.JS_Window_IsWindow(view) then return end
+    local show = r.CountSelectedTracks(0) > 1 or r.HasExtState("which-key", "visual")
+    local track = show and activeTrack()
+    local top = track and r.GetMediaTrackInfo_Value(track, "I_TCPY") or 0
+    local h = track and r.GetMediaTrackInfo_Value(track, "I_TCPH") or 0
+    if top ~= y or h ~= height then
+      y, height = top, h
+      if h > 0 then
+        r.JS_Composite(view, 0, top, 5, h, marker, 0, 0, 1, 1, true)
+      else
+        r.JS_Composite_Unlink(view, marker, true)
+      end
+    end
+    r.defer(update)
+  end
+  update()
+end
+
+r.defer(start)

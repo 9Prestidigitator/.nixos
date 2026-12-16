@@ -1,38 +1,14 @@
--- The editor files are combined into a single Lua module by actions.nix.
-local r = reaper
-local epsilon = 1e-8
-
 local function trackDestination(current, motion, count, counted)
   local last = r.CountTracks(0) - 1
+  if motion == "skipUp" then return math.max(0, current - count - 1) end
+  if motion == "skipDown" then return math.min(last, current + count + 1) end
   if motion == "trackUp" then return math.max(0, current - count) end
   if motion == "trackDown" then return math.min(last, current + count) end
-  if motion == "trackLast" and not counted then return last end
+  if (motion == "trackLast" or motion == "jumpTrack") and not counted then return last end
   return math.min(last, count - 1)
 end
 
-local function activeTrack()
-  local track = r.GetLastTouchedTrack()
-  if not track or not r.IsTrackSelected(track) or track == r.GetMasterTrack(0) then
-    track = r.GetSelectedTrack(0, 0)
-  end
-  return track
-end
-
 local timelineUnit = {grid = true, beat = true, measure = true, region = true, range = true, loop = true}
-
-local function adjacent(position, command, count)
-  local cursor = r.GetCursorPosition()
-  local result = position
-  r.SetEditCurPos(position, false, false)
-  for _ = 1, count do
-    r.Main_OnCommand(command, 0)
-    local nextPos = r.GetCursorPosition()
-    if math.abs(nextPos - result) < epsilon then break end
-    result = nextPos
-  end
-  r.SetEditCurPos(cursor, false, false)
-  return result
-end
 
 -- Find the nth distinct edge, including coincident edges on multiple tracks only once.
 local function itemEdge(tracks, motion, cursor, count)
@@ -63,9 +39,9 @@ local function itemEdge(tracks, motion, cursor, count)
   return target
 end
 
-local steps = {left = 40646, right = 40647, prevMeasure = 40840, nextMeasure = 40839}
+local steps = {fineLeft = 40646, fineRight = 40647, left = 40646, right = 40647, prevMeasure = 40840, nextMeasure = 40839}
 local function boundaries(tracks, motion, cursor, count)
-  if steps[motion] then return cursor, adjacent(cursor, steps[motion], count) end
+  if steps[motion] then return cursor, adjacent(cursor, steps[motion], count, motion == "fineLeft" or motion == "fineRight") end
   if motion == "loop" or motion == "range" or motion == "rangeStart" or motion == "rangeEnd" then
     local a, b = r.GetSet_LoopTimeRange(false, motion == "loop", 0, 0, false)
     if b <= a then return end

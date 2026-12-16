@@ -110,8 +110,8 @@ local function beginVisual(mode)
   if selected > 0 then
     local first = r.GetSelectedTrack(0, 0)
     local last = r.GetSelectedTrack(0, selected - 1)
-    if r.GetLastTouchedTrack() == first then first, last = last, first end
-    trackAnchor, trackEdge = index(first), index(last)
+    local current = activeTrack()
+    trackAnchor, trackEdge = index(current == first and last or first), index(current)
   end
 
   local function extendTracks(motion, count, counted)
@@ -119,16 +119,33 @@ local function beginVisual(mode)
     if total == 0 then return end
     trackAnchor = math.min(trackAnchor or 0, total - 1)
     trackEdge = math.min(trackEdge or 0, total - 1)
+    local keep = {}
+    for i = 0, r.CountSelectedTracks(0) - 1 do
+      keep[index(r.GetSelectedTrack(0, i))] = true
+    end
+    local previous = trackEdge
     if motion == "swapTracks" then
       trackAnchor, trackEdge = trackEdge, trackAnchor
     else
       trackEdge = trackDestination(trackEdge, motion, count, counted)
     end
+    if motion ~= "swapTracks" and motion ~= "skipDown" and motion ~= "skipUp" and motion ~= "jumpTrack" then
+      -- Only change the traversed segment. Leave earlier gaps intact.
+      local step = trackEdge > previous and 1 or -1
+      for i = previous, trackEdge - step, step do
+        if (i - trackAnchor) * step < 0 then
+          keep[i] = nil
+        else
+          keep[i] = true
+        end
+      end
+    end
+    keep[trackEdge] = true
     r.PreventUIRefresh(1)
     r.SetOnlyTrackSelected(r.GetTrack(0, trackEdge))
     r.Main_OnCommand(40914, 0) -- Make the moving edge the last touched track.
     r.Main_OnCommand(40913, 0)
-    for i = math.min(trackAnchor, trackEdge), math.max(trackAnchor, trackEdge) do
+    for i in pairs(keep) do
       r.SetTrackSelected(r.GetTrack(0, i), true)
     end
     r.PreventUIRefresh(-1)
@@ -145,36 +162,15 @@ local function beginVisual(mode)
     return ("Tr %d  %s"):format(trackEdge + 1, side)
   end
 
-  -- Draw on the arrange view only while visual mode owns the keyboard.
-  local view = r.JS_Composite and r.JS_Window_FindChildByID(r.GetMainHwnd(), 1000)
-  if view then
-    local marker = r.JS_LICE_CreateBitmap(true, 1, 1)
-    if marker then
-      r.JS_LICE_Clear(marker, 0xff9fc5bc)
-      r.atexit(function()
-        if r.JS_Window_IsWindow(view) then r.JS_Composite_Unlink(view, marker, true) end
-        r.JS_LICE_DestroyBitmap(marker)
-      end)
-      local y, height
-      function visual.draw()
-        local track = trackEdge and r.GetTrack(0, trackEdge)
-        local top = track and r.GetMediaTrackInfo_Value(track, "I_TCPY") or 0
-        local h = track and r.GetMediaTrackInfo_Value(track, "I_TCPH") or 0
-        if top == y and h == height then return end
-        y, height = top, h
-        if h > 0 then
-          r.JS_Composite(view, 0, top, 5, h, marker, 0, 0, 1, 1, true)
-        else
-          r.JS_Composite_Unlink(view, marker, true)
-        end
-      end
-    end
-  end
+  -- Keep the shared marker visible even on a single track in visual mode.
+  r.SetExtState("which-key", "visual", "1", false)
+  r.atexit(function() r.DeleteExtState("which-key", "visual", false) end)
 
   function visual.move(entry, count, object, counted)
     local motion = entry.motion
     if motion == "trackUp" or motion == "trackDown" or motion == "swapTracks"
-        or motion == "trackFirst" or motion == "trackLast" then
+        or motion == "trackFirst" or motion == "trackLast"
+        or motion == "skipUp" or motion == "skipDown" or motion == "jumpTrack" then
       return extendTracks(motion, count, counted)
     end
     if motion == "swap" or motion == "startEdge" or motion == "endEdge" then
