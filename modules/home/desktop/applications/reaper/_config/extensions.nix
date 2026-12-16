@@ -12,10 +12,6 @@ in {
 
         repositories = [
           {
-            name = "reaper-keys";
-            url = "https://github.com/gwatcha/reaper-keys/raw/master/index.xml";
-          }
-          {
             name = "Sexan_Scripts";
             url = "https://github.com/GoranKovac/ReaScripts/raw/master/index.xml";
           }
