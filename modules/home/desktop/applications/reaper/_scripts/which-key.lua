@@ -248,12 +248,9 @@ local function menuRows(menu)
   return math.min(pageSize, rows)
 end
 
-local rowHeight, padding, headerHeight, footerHeight = 25, 5, 35, 32
+local rowHeight, padding, headerHeight, footerHeight = 23, 5, 29, 29
 local colors = {
-  background = 0x171a23, stripe = 0x1d212c, rule = 0x353a4c,
-  header = 0x24283a, keycap = 0x263c4b, badge = 0x443831,
-  key = 0x86d9ed, label = 0xe7eaf0, branch = 0xc6b6fa,
-  accent = 0xf2c886, muted = 0xa5afbf,
+  key = 0x9fc5bc, label = 0xdcdcdc, muted = 0x999999, rule = 0x292929,
 }
 
 local function color(rgb)
@@ -278,11 +275,11 @@ local function start(kind)
   end
   local name = "REAPER which-key - " .. title
   lastRows = menuRows(entries)
-  gfx.init(name, picker and 460 or 300, height(lastRows))
+  gfx.init(name, picker and 480 or 316, height(lastRows))
   window = r.JS_Window_Resize and r.JS_Window_Find(name, true)
-  gfx.setfont(1, fontFace, 18)
-  gfx.setfont(2, fontFace, 18, string.byte("b"))
-  gfx.setfont(3, fontFace, 16)
+  gfx.setfont(1, fontFace, 17)
+  gfx.setfont(2, fontFace, 17, string.byte("b"))
+  gfx.setfont(3, fontFace, 15)
   deadline, hadFocus = r.time_precise() + 1, false
   return true
 end
@@ -305,41 +302,27 @@ local function text(value, font, tint, x, y, right, align)
   gfx.drawstr(value, 4 | (align or 0), right, y + rowHeight)
 end
 
-local function chip(x, y, width, tint)
-  color(tint)
-  gfx.rect(x + 2, y, width - 4, 19, true)
-  gfx.rect(x + 1, y + 1, width - 2, 17, true)
-  gfx.rect(x, y + 2, width, 15, true)
-end
-
 local function header(total, right)
-  color(colors.header)
-  gfx.rect(0, 0, gfx.w, headerHeight, true)
-  -- Small waveform beside the current menu path.
-  for i, h in ipairs({6, 12, 18, 8, 12}) do
-    color(i < 4 and colors.key or colors.branch)
-    gfx.rect(9 + i * 4, 17 - h / 2, 2, h, true)
-  end
   local caption = title
   if not picker then
     for _, level in ipairs(history) do
       caption = caption == "Count" and level.label or caption .. "  ›  " .. level.label
     end
   end
-  local limit = right
+  local info
   if prefix or digits ~= "" then
-    local value = "×" .. count()
-    gfx.setfont(2)
-    local width = math.ceil(gfx.measurestr(value)) + 16
-    chip(right - width, 8, width, colors.badge)
-    text(value, 2, colors.accent, right - width, 5, right, 1)
-    limit = right - width - 8
+    info = "×" .. count()
   elseif picker then
-    local results = total .. (total == 1 and " match" or " matches")
-    text(results, 3, colors.muted, 40, 5, right, 2)
-    limit = right - gfx.measurestr(results) - 10
+    info = total .. (total == 1 and " match" or " matches")
   end
-  text(caption, 2, colors.label, 42, 5, limit)
+  local limit = right
+  if info then
+    text(info, 3, colors.muted, 12, 3, right, 2)
+    limit = right - gfx.measurestr(info) - 10
+  end
+  text(caption, 2, colors.label, 12, 3, limit)
+  color(colors.rule)
+  gfx.line(12, headerHeight, right, headerHeight)
 end
 
 local function draw()
@@ -349,22 +332,17 @@ local function draw()
   fitRows(rows)
   local divider = numbered and 72 or 40
   local right = gfx.w - 12
-  color(colors.background)
+  color(0x000000)
   gfx.rect(0, 0, gfx.w, gfx.h, true)
   header(#choices, right)
   for i = 1, rows do
     local entry = choices[offset + i]
     local y = headerHeight + padding + (i - 1) * rowHeight
-    if i % 2 == 0 then
-      color(colors.stripe)
-      gfx.rect(0, y, gfx.w, rowHeight, true)
-    end
     if numbered then
-      text(tostring((entry.index + 1) % 10), 2, colors.accent, 4, y, 30, 1)
+      text(tostring((entry.index + 1) % 10), 2, colors.muted, 4, y, 30, 1)
       text("/", 3, colors.muted, 30, y, 39, 1)
     end
     local center = numbered and 55 or 21
-    chip(center - 12, y + 3, 24, colors.keycap)
     text(entry.key, 2, colors.key, center - 12, y, center + 12, 1)
 
     local branch = entry.children or entry.picker
@@ -376,24 +354,24 @@ local function draw()
     end
     local limit = right
     if status ~= "" then
-      text(status, 3, picker == "plugins" and colors.muted or colors.accent, divider, y, right, 2)
+      text(status, 3, colors.muted, divider, y, right, 2)
       limit = right - gfx.measurestr(status) - 10
     end
-    text(label, 1, branch and colors.branch or colors.label, divider + 4, y, limit)
+    text(label, 1, colors.label, divider + 4, y, limit)
   end
 
   local bottom = headerHeight + padding * 2 + rows * rowHeight
   color(colors.rule)
-  gfx.line(0, bottom, gfx.w, bottom)
+  gfx.line(12, bottom, right, bottom)
   local y = bottom + 4
   text("Esc", 3, colors.label, 12, y, 44)
   text("Cancel", 3, colors.muted, 43, y, 98)
   if digits ~= "" or #history > 0 then
-    text("Backspace", 3, colors.label, 105, y, 184)
+    text("Backspace", 3, colors.label, 105, y, 182)
     text(digits ~= "" and "Digit" or "Back", 3, colors.muted, 184, y, 228)
   end
   if #choices > pageSize then
-    text("[ ]    " .. (page + 1) .. " / " .. math.ceil(#choices / pageSize), 3, colors.key, 228, y, right, 2)
+    text("[ ]    " .. (page + 1) .. " / " .. math.ceil(#choices / pageSize), 3, colors.muted, 228, y, right, 2)
   end
   gfx.update()
 end
@@ -430,7 +408,7 @@ local function handle(key)
     end
     return
   end
-  if char == "[" or char == "]" then
+  if picker and (char == "[" or char == "]") then
     page = (page + (char == "]" and 1 or -1)) % math.ceil(#entries / pageSize)
     return
   end

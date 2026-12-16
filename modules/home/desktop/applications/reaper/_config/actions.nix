@@ -145,7 +145,7 @@
   ];
 
   scriptsMenu = whichKey "scripts" "Scripts" [
-    (action "v" "Toggle zoom center: mouse or cursor" "_RS_zoom_center")
+    (action "v" "Toggle mouse-centered zoom" "_RS_zoom_center")
     (action "e" "Open project directory" "_RS_open_project_directory")
     (action "l" "Export Logic project" "_RS_export_logic")
     (action "i" "Render selected DIs" "_RS_render_di")
@@ -183,14 +183,14 @@
   ];
 
   view = whichKey "view" "View" [
-    (boundary "h" "Set time selection start" "left")
-    (boundary "l" "Set time selection end" "right")
+    (boundary "[" "Set time selection start" "left")
+    (boundary "]" "Set time selection end" "right")
     (action "a" "Cycle folder collapsed state" 1042)
     (action "f" "Cycle track folder state" 1041)
     (action "s" "H-zoom to item selection" "_RS_fit_items")
     (action "t" "H-zoom to time selection" "_RS_fit_time")
     (action "z" "Fit whole project" "_RS_fit_project")
-    (action "Z" "Fit selected tracks vertically" "_RS_fit_selected")
+    (action "Z" "Fit selected track heights" "_RS_fit_selected")
     (action "n" "Toggle track height lock" 42336)
     (action "b" "Toggle follow playhead" 40036)
     (action "B" "Toggle continuous scrolling" 41817)
@@ -251,7 +251,7 @@
   expandFineLeft = gridMotion "expand_fine" "left";
   expandFineRight = gridMotion "expand_fine" "right";
 
-  font = config.programs.reaper.swell.colortheme.settings.default_font_face;
+  font = config.stylix.fonts.monospace.name or "monospace";
 
   stemModel = pkgs.fetchurl {
     name = "htdemucs_6s.safetensors";
@@ -324,7 +324,7 @@
     description = "Which-key: ${title}";
     source = pkgs.writeText "which-key-${name}.lua" ''
       local title = ${lib.generators.toLua {} title}
-      local fontFace = ${lib.generators.toLua {} font} or "sans-serif"
+      local fontFace = ${lib.generators.toLua {} font}
       local entries = ${lib.generators.toLua {} entries}
       local initialCount = ${
         if name == "count"
@@ -357,6 +357,7 @@ in {
           R = "_${record.commandId}";
           G = "_${goTo.commandId}";
           "Shift+G" = "_RS_last_track";
+          Escape = "_RS_clear_selection";
           Z = "_${view.commandId}";
 
           "%" = 1068;
@@ -467,6 +468,23 @@ in {
       operatorMenus
       ++ countScripts
       ++ [
+        {
+          path = "User/clear-selection.lua";
+          commandId = "RS_clear_selection";
+          description = "Clear item, time, then track selection";
+          source = pkgs.writeText "clear-selection.lua" ''
+            local r = reaper
+            local start, finish = r.GetSet_LoopTimeRange(false, false, 0, 0, false)
+            if r.CountSelectedMediaItems(0) > 0 then
+              r.Main_OnCommand(40289, 0) -- Unselect all items
+            elseif finish > start then
+              r.GetSet_LoopTimeRange(true, false, 0, 0, false)
+            elseif r.CountSelectedTracks2(0, true) > 0 then
+              r.Main_OnCommand(40297, 0) -- Unselect all tracks
+              r.SetTrackSelected(r.GetMasterTrack(0), false)
+            end
+          '';
+        }
         {
           path = "User/last-track.lua";
           commandId = "RS_last_track";
