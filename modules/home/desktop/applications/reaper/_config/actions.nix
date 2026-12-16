@@ -90,6 +90,8 @@
   timelineMotions = [
     (target "$" "To last item end" "last")
     (target "^" "To first item start" "first")
+    (motion "C-h" "Back half a grid division" "fineLeft")
+    (motion "C-l" "Forward half a grid division" "fineRight")
     (motion "b" "To previous item start" "previous")
     (motion "e" "To item end" "ending")
     (motion "h" "To previous grid line" "left")
@@ -99,8 +101,9 @@
     (motion "w" "To next item start" "next")
     (motion "W" "To next group start" "nextGroup")
   ];
-  trackMotions = [
-    (submenu "g" "Go to" [(motion "g" "First track / track number" "trackFirst")])
+  trackMotions = visualMode: [
+    (submenu "g" "Go to" ([(motion "g" "First track / track number" "trackFirst")]
+        ++ lib.optional visualMode (motion "G" "Add last or numbered track" "jumpTrack")))
     (motion "G" "Last track / track number" "trackLast")
     (motion "j" "Extend tracks down" "trackDown")
     (motion "k" "Extend tracks up" "trackUp")
@@ -110,8 +113,10 @@
   visualEntries = key:
     objectMenus
     ++ timelineMotions
-    ++ trackMotions
+    ++ trackMotions true
     ++ [
+      (motion "A-j" "Skip tracks down" "skipDown")
+      (motion "A-k" "Skip tracks up" "skipUp")
       (target "o" (
         if key == "V"
         then "Swap loop edge"
@@ -159,6 +164,8 @@
   countMenu = whichKey "count" "Count" (motions
     ++ map (op: (submenu op.key op.label (operatorEntries op)) // {operator = op.name;}) operators
     ++ [
+      (repeatable (action "C-h" "Back half a grid division" "_${fineLeft.commandId}"))
+      (repeatable (action "C-l" "Forward half a grid division" "_${fineRight.commandId}"))
       ((submenu "z" "View" viewEntries) // {operator = "view";})
       ((submenu "v" "Visual selection" (visualEntries "v")) // {visual = "range";})
       ((submenu "V" "Visual loop" (visualEntries "V")) // {visual = "loop";})
@@ -201,7 +208,7 @@
 
   items = whichKey "items" "Items" [
     (action "e" "Edit MIDI item at cursor" "_RS_edit_midi_at_cursor")
-    (action "m" "Insert MIDI item" 40214)
+    (action "m" "Insert MIDI on selected tracks" "_RS_insert_midi")
     (action "p" "Item properties" 40009)
     (action "s" "Split at playhead" 40012)
   ];
@@ -250,7 +257,7 @@
   viewEntries =
     objectMenus
     ++ rangeMotions
-    ++ trackMotions
+    ++ trackMotions false
     ++ builtins.filter (entry: !(builtins.elem entry.key ["^" "$"])) timelineMotions
     ++ [
       {
@@ -312,6 +319,11 @@
   previousEnd = itemMotion "previous_end" "Previous item end on current track";
   itemEnd = itemMotion "ending" "Current or next item end on current track";
 
+  gridSteps = ''
+    local r = reaper
+    local epsilon = 1e-8
+    ${builtins.readFile ../_scripts/grid-steps.lua}
+  '';
   gridMotion = mode: direction: let
     name = "grid_${mode}_${direction}";
   in {
@@ -320,6 +332,7 @@
     description = "Grid: ${mode} ${direction}";
     source = pkgs.writeText "${name}.lua" ''
       local mode, direction = "${mode}", "${direction}"
+      ${gridSteps}
       ${builtins.readFile ../_scripts/grid-motion.lua}
     '';
   };
@@ -390,8 +403,24 @@
     exec ${lib.getExe pkgs.python3} -sB ${../_scripts/export-logic.py} "$@"
   '';
 
+  activeTrack = ''
+    local function activeTrack()
+      local track = r.GetLastTouchedTrack()
+      if not track or not r.IsTrackSelected(track) or track == r.GetMasterTrack(0) then
+        track = r.GetSelectedTrack(0, 0)
+      end
+      return track
+    end
+  '';
+  trackCursor = pkgs.writeText "track-cursor.lua" ''
+    local r = reaper
+    ${activeTrack}
+    ${builtins.readFile ../_scripts/track-cursor.lua}
+  '';
   editor = pkgs.writeText "reaper-operators.lua" ''
+    ${gridSteps}
     ${builtins.readFile ../_scripts/motions.lua}
+    ${activeTrack}
     ${builtins.readFile ../_scripts/objects.lua}
     ${builtins.readFile ../_scripts/fit-project.lua}
     ${builtins.readFile ../_scripts/operators.lua}
@@ -435,6 +464,10 @@
     '';
   };
 in {
+  programs.reaper.lineFiles.files."Scripts/__startup.lua" = [
+    ''dofile("${trackCursor}")''
+  ];
+
   programs.reaper.actions = {
     shortcuts = {
       main =
@@ -450,6 +483,7 @@ in {
           G = "_${goTo.commandId}";
           "Shift+G" = "_RS_last_track";
           Escape = "_RS_clear_selection";
+          "Ctrl+Escape" = "_RS_reset_selection";
           "Shift+Escape" = "_RS_clear_loop";
           Tab = 1042;
           Z = "_${view.commandId}";
@@ -573,9 +607,13 @@ in {
         {
           path = "User/clear-loop.lua";
           commandId = "RS_clear_loop";
-          description = "Clear loop points and preserve time selection";
+          description = "Clear item selection, then loop points";
           source = pkgs.writeText "clear-loop.lua" ''
             local r = reaper
+            if r.CountSelectedMediaItems(0) > 0 then
+              r.Main_OnCommand(40289, 0)
+              return
+            end
             local a, b = r.GetSet_LoopTimeRange(false, true, 0, 0, false)
             if b <= a then return end
 
@@ -589,17 +627,32 @@ in {
           '';
         }
         {
+          path = "User/reset-selection.lua";
+          commandId = "RS_reset_selection";
+          description = "Clear all selections except loop points";
+          source = pkgs.writeText "reset-selection.lua" ''
+            local r = reaper
+            r.Main_OnCommand(42406, 0) -- Clear razor edits
+            r.Main_OnCommand(r.NamedCommandLookup("_SWS_UNSELALL"), 0) -- Items, tracks and envelope points
+            r.SetTrackSelected(r.GetMasterTrack(0), false)
+            r.Main_OnCommand(r.NamedCommandLookup("_XENAK_REMOVETIMESEL"), 0)
+          '';
+        }
+        {
           path = "User/clear-selection.lua";
           commandId = "RS_clear_selection";
-          description = "Clear item, time, then track selection";
+          description = "Clear time selection, keep active track, then clear tracks";
           source = pkgs.writeText "clear-selection.lua" ''
             local r = reaper
+            ${activeTrack}
             local start, finish = r.GetSet_LoopTimeRange(false, false, 0, 0, false)
-            if r.CountSelectedMediaItems(0) > 0 then
-              r.Main_OnCommand(40289, 0) -- Unselect all items
-            elseif finish > start then
+            local selected = r.CountSelectedTracks2(0, true)
+            if finish > start then
               r.Main_OnCommand(r.NamedCommandLookup("_XENAK_REMOVETIMESEL"), 0)
-            elseif r.CountSelectedTracks2(0, true) > 0 then
+            elseif selected > 1 then
+              r.SetTrackSelected(r.GetMasterTrack(0), false)
+              r.SetOnlyTrackSelected(activeTrack())
+            elseif selected == 1 then
               r.Main_OnCommand(40297, 0) -- Unselect all tracks
               r.SetTrackSelected(r.GetMasterTrack(0), false)
             end
@@ -630,6 +683,45 @@ in {
           '';
         }
         scriptsMenu
+        {
+          path = "User/insert-midi.lua";
+          commandId = "RS_insert_midi";
+          description = "Insert MIDI items on selected tracks";
+          source = pkgs.writeText "insert-midi.lua" ''
+            local r = reaper
+            local count = r.CountSelectedTracks(0)
+            if count == 0 then return end
+
+            local start, finish = r.GetSet_LoopTimeRange(false, false, 0, 0, false)
+            local sourceTrack
+            r.Undo_BeginBlock2(0)
+            r.PreventUIRefresh(1)
+            r.SelectAllMediaItems(0, false)
+            if finish <= start then
+              -- Let REAPER choose the default length at the current tempo and meter.
+              r.Main_OnCommand(40214, 0)
+              local item = r.GetSelectedMediaItem(0, 0)
+              if item then
+                sourceTrack = r.GetMediaItemTrack(item)
+                start = r.GetMediaItemInfo_Value(item, "D_POSITION")
+                finish = start + r.GetMediaItemInfo_Value(item, "D_LENGTH")
+              end
+            end
+            if finish > start then
+              for i = 0, count - 1 do
+                local track = r.GetSelectedTrack(0, i)
+                if track ~= sourceTrack then
+                  local item = r.CreateNewMIDIItemInProj(track, start, finish, false)
+                  if item then r.SetMediaItemSelected(item, true) end
+                end
+              end
+              r.SetEditCurPos(finish, false, false)
+            end
+            r.PreventUIRefresh(-1)
+            r.UpdateArrange()
+            r.Undo_EndBlock2(0, "Insert MIDI items on selected tracks", -1)
+          '';
+        }
         {
           path = "User/edit-midi-at-cursor.lua";
           commandId = "RS_edit_midi_at_cursor";

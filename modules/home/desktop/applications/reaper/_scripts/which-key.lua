@@ -347,12 +347,16 @@ local function header(total, right)
 end
 
 local function draw()
-  if visual and visual.draw then visual.draw() end
   local choices = visible()
   local offset = page * pageSize
   local rows = math.min(pageSize, #choices - offset)
   fitRows(rows)
   local divider = numbered and 72 or 40
+  if not picker then
+    for _, entry in ipairs(choices) do
+      if #entry.key > 1 then divider = 54; break end
+    end
+  end
   local right = gfx.w - 12
   color(0x000000)
   gfx.rect(0, 0, gfx.w, gfx.h, true)
@@ -364,8 +368,7 @@ local function draw()
       text(tostring((entry.index + 1) % 10), 2, colors.muted, 4, y, 30, 1)
       text("/", 3, colors.muted, 30, y, 39, 1)
     end
-    local center = numbered and 55 or 21
-    text(entry.key, 2, colors.key, center - 12, y, center + 12, 1)
+    text(entry.key, 2, colors.key, numbered and 43 or 3, y, divider - 3, 1)
 
     local branch = entry.children or entry.picker
     local label = (branch and "+ " or "") .. entry.label
@@ -403,12 +406,21 @@ local function handle(key)
     gfx.quit()
     return true
   end
-  if key == 8 and not picker and digits ~= "" then
+  -- gfx reports Ctrl+h as Backspace and Alt+letters as 256 + uppercase ASCII.
+  local mods = gfx.mouse_cap or 0
+  local chord
+  if not picker then
+    if (mods & 4) ~= 0 and (key == 8 or key == 104) then chord = "C-h"
+    elseif key == 12 or ((mods & 4) ~= 0 and key == 108) then chord = "C-l"
+    elseif key == 330 or ((mods & 16) ~= 0 and key == 106) then chord = "A-j"
+    elseif key == 331 or ((mods & 16) ~= 0 and key == 107) then chord = "A-k" end
+  end
+  if not chord and key == 8 and not picker and digits ~= "" then
     digits = digits:sub(1, -2)
     if initialCount and not prefix and digits == "" then gfx.quit(); return true end
     return
   end
-  if key == 8 and #history > 0 then
+  if not chord and key == 8 and #history > 0 then
     local previous = table.remove(history)
     if picker then
       entries = previous
@@ -419,9 +431,9 @@ local function handle(key)
     page = 0
     return
   end
-  if key <= 0 or key >= 128 then return end
-  local char = string.char(key)
-  if not picker and char:match("%d") then
+  if not chord and (key <= 0 or key >= 128) then return end
+  local char = chord or string.char(key)
+  if not picker and char:match("^%d$") then
     if (digits ~= "" or char ~= "0") and #counted(entries) > 0 then
       local nextCount = tonumber(digits .. char) * (prefix or 1)
       if nextCount > 99999 then
