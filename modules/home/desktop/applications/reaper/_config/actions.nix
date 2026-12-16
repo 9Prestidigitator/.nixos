@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   reaperActions,
@@ -31,6 +32,11 @@
 
   scriptsMenu = whichKey "scripts" "Scripts" [
     (action "i" "Render selected DIs" "_RS_render_di")
+    (submenu "c" "Track colors" [
+      (action "c" "Random SWS palette color" "_SWS_TRACKRANDCOL")
+      (action "g" "Gradient between tracks" "_RS_track_color_span")
+    ])
+    (submenu "w" "Windows" windows)
   ];
 
   goTo = whichKey "go-to" "Go to" [
@@ -46,8 +52,8 @@
     (action "T" "Previous Project Tab" 40862)
   ];
 
-  windows = whichKey "windows" "Windows" [
-    (action "r" "Render" "40015")
+  windows = [
+    (action "r" "Render" 40015)
     (action "t" "Tap Tempo" "_RSfc9d5d2c7b02b7984564819f689b3bbf279dae50")
     (action "m" "Metronome settings" 40363)
     (action "u" "Undo history" 40072)
@@ -66,20 +72,34 @@
     (action "f" "Cycle track folder state" 1041)
     (action "s" "H-zoom to item selection" "_SWS_HZOOMITEMS")
     (action "t" "H-zoom to time selection" "_SWS_TOGZOOMHORIZ_TSEL")
-    (action "z" "Zoom out Project horizontally" 40295)
-    (action "Z" "Zoom out Project vertically" "_SWS_VZOOMFIT")
+    (action "z" "Fit whole project" "_RS_fit_project")
+    (action "Z" "Fit selected tracks vertically" "_SWS_VZOOMFIT")
+    (action "b" "Toggle follow playhead" 40036)
+    (action "B" "Toggle continuous scrolling" 41817)
   ];
 
   jump = key: label: target: {inherit key label target;};
+  submenu = key: label: children: {inherit key label children;};
   action = key: label: command: {inherit key label command;};
   template = key: label: file: {inherit key label file;};
   plugin = key: label: fx: {inherit key label fx;};
   cockos = key: label: plugin key label "VST: ${label} (Cockos)";
 
-  positionPopup = pkgs.writeShellScript "position-which-key" ''
-    export PATH="${lib.makeBinPath [pkgs.jq]}:$PATH"
-    ${builtins.readFile ../_scripts/position-which-key.sh}
-  '';
+  itemMotion = motion: description: {
+    inherit description;
+    path = "User/item-${motion}.lua";
+    commandId = "RS_item_${motion}";
+    source = pkgs.writeText "item-${motion}.lua" ''
+      local motion = "${motion}"
+      ${builtins.readFile ../_scripts/item-motion.lua}
+    '';
+  };
+
+  nextItem = itemMotion "next" "Next item start on current track";
+  previousItem = itemMotion "previous" "Previous item start on current track";
+  itemEnd = itemMotion "ending" "Current or next item end on current track";
+
+  font = config.programs.reaper.swell.colortheme.settings.default_font_face;
 
   whichKey = name: title: entries: {
     path = "User/which-key-${name}.lua";
@@ -87,7 +107,7 @@
     description = "Which-key: ${title}";
     source = pkgs.writeText "which-key-${name}.lua" ''
       local title = ${lib.generators.toLua {} title}
-      local positionPopup = "${positionPopup}"
+      local fontFace = ${lib.generators.toLua {} font} or "sans-serif"
       local entries = ${lib.generators.toLua {} entries}
       ${builtins.readFile ../_scripts/which-key.lua}
     '';
@@ -100,7 +120,6 @@ in {
         T = "_${trackTemplates.commandId}";
         P = "_${insertPlugin.commandId}";
         O = "_${openPlugin.commandId}";
-        W = "_${windows.commandId}";
         R = "_${record.commandId}";
         G = "_${goTo.commandId}";
         Z = "_${view.commandId}";
@@ -121,10 +140,18 @@ in {
         # Move between measure boundaries and tracks
         H = 41041;
         L = 41040;
+        "Shift+H" = 40230;
+        "Shift+L" = 40231;
         J = 40285;
         K = 40286;
+        "Shift+J" = 40287;
+        "Shift+K" = 40288;
         "Alt+J" = 43648;
         "Alt+K" = 43647;
+
+        W = "_${nextItem.commandId}";
+        E = "_${itemEnd.commandId}";
+        B = "_${previousItem.commandId}";
 
         # Media item/take properties
         F3 = 41589;
@@ -217,7 +244,21 @@ in {
         source = ../_scripts/render-di.lua;
       }
       goTo
-      windows
+      nextItem
+      previousItem
+      itemEnd
+      {
+        path = "User/track-color-span.lua";
+        commandId = "RS_track_color_span";
+        description = "Color tracks between selected endpoints";
+        source = ../_scripts/track-color-span.lua;
+      }
+      {
+        path = "User/fit-project.lua";
+        commandId = "RS_fit_project";
+        description = "Fit project horizontally and vertically";
+        source = ../_scripts/fit-project.lua;
+      }
       record
       view
       trackTemplates

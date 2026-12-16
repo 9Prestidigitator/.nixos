@@ -27,26 +27,23 @@ local function candidates(kind)
   return items, kind == "fx" and "This track has no FX." or "No tracks in project."
 end
 
--- Skip the shared prefix after each choice. An exhausted name or a duplicate
--- gets a stable spare key. Even a list of identical names shrinks every round.
-local function hints(items, first)
+-- Skip only the prefix shared by every visible candidate.
+local function hints(items)
   local pos = 1
-  if not first then
-    while pos <= #items[1].letters do
-      local same = true
-      for _, item in ipairs(items) do
-        if item.letters:sub(pos, pos) ~= items[1].letters:sub(pos, pos) then
-          same = false
-          break
-        end
+  local prefix = items[1].letters
+  if #items > 1 then
+    for _, item in ipairs(items) do
+      while prefix ~= "" and item.letters:sub(1, #prefix) ~= prefix do
+        prefix = prefix:sub(1, -2)
       end
-      if not same then break end
-      pos = pos + 1
     end
+    pos = #prefix + 1
   end
+  for _, item in ipairs(items) do item.key = item.letters:sub(pos, pos) end
+
+  -- An exhausted name or a duplicate gets a stable spare key.
   local used = {}
   for _, item in ipairs(items) do
-    item.key = item.letters:sub(pos, pos)
     used[item.key] = true
   end
   local spare = ("asdfghjklqwertyuiopzxcvbnm"):gsub(".", function(c)
@@ -129,6 +126,14 @@ local function execute(entry)
   end
 end
 
+local function menuRows(menu)
+  local rows = #menu
+  for _, entry in ipairs(menu) do
+    if entry.children then rows = math.max(rows, menuRows(entry.children)) end
+  end
+  return math.min(pageSize, rows)
+end
+
 local deadline, hadFocus
 local function start(kind)
   picker = kind
@@ -139,11 +144,11 @@ local function start(kind)
       r.ShowMessageBox(message, title, 0)
       return false
     end
-    hints(entries, true)
+    hints(entries)
   end
-  local rows = math.min(pageSize, #entries)
+  local rows = menuRows(entries)
   gfx.init("REAPER which-key - " .. title, picker and 460 or 320, 28 * (rows + 1) + 16)
-  gfx.setfont(1, "sans-serif", 17)
+  gfx.setfont(1, fontFace, 17)
   deadline, hadFocus = r.time_precise() + 1, false
   return true
 end
@@ -174,7 +179,7 @@ local function handle(key)
   if key == -1 or key == 27 then gfx.quit(); return true end
   if key == 8 and #history > 0 then
     entries, page = table.remove(history), 0
-    hints(entries, #history == 0)
+    if picker then hints(entries) end
     return
   end
   if key <= 0 or key >= 128 then return end
@@ -197,11 +202,16 @@ local function handle(key)
     elseif #matches > 1 then
       history[#history + 1] = entries
       entries, page = matches, 0
-      hints(entries, false)
+      hints(entries)
     end
   else
     for _, entry in ipairs(entries) do
       if char == entry.key then
+        if entry.children then
+          history[#history + 1] = entries
+          entries, page = entry.children, 0
+          return
+        end
         gfx.quit()
         if entry.picker then
           title = entry.label
@@ -221,9 +231,6 @@ local function listen()
     return
   end
   if focused then
-    if not hadFocus and os.getenv("NIRI_SOCKET") then
-      r.ExecProcess(positionPopup, -1)
-    end
     hadFocus = true
     if handle(gfx.getchar()) then return end
   end
