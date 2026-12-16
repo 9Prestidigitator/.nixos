@@ -1,6 +1,12 @@
 local r = reaper
 local picker, history, page = entries.picker, {}, 0
-local numbered = false
+local numbered, pickerCount = false, nil
+local finishKey
+if visual then
+  for _, entry in ipairs(entries) do
+    if entry.finish then finishKey = entry.key:byte() end
+  end
+end
 local pageSize = math.max(16, #entries)
 local digits, prefix = initialCount or "", nil
 local function count()
@@ -312,6 +318,8 @@ local function header(total, right)
   local info
   if prefix or digits ~= "" then
     info = "×" .. count()
+  elseif visual then
+    info = visual.side()
   elseif picker then
     info = total .. (total == 1 and " match" or " matches")
   end
@@ -365,7 +373,7 @@ local function draw()
   gfx.line(12, bottom, right, bottom)
   local y = bottom + 4
   text("Esc", 3, colors.label, 12, y, 44)
-  text("Cancel", 3, colors.muted, 43, y, 98)
+  text(visual and "Done" or "Cancel", 3, colors.muted, 43, y, 98)
   if digits ~= "" or #history > 0 then
     text("Backspace", 3, colors.label, 105, y, 182)
     text(digits ~= "" and "Digit" or "Back", 3, colors.muted, 184, y, 228)
@@ -377,7 +385,10 @@ local function draw()
 end
 
 local function handle(key)
-  if key == -1 or key == 27 then gfx.quit(); return true end
+  if key == -1 or key == 27 or (visual and (key == 13 or key == finishKey)) then
+    gfx.quit()
+    return true
+  end
   if key == 8 and not picker and digits ~= "" then
     digits = digits:sub(1, -2)
     if initialCount and not prefix and digits == "" then gfx.quit(); return true end
@@ -422,7 +433,12 @@ local function handle(key)
     if #matches == 1 then
       gfx.quit()
       local item = matches[1]
-      if item.file or item.fx then execute(item) else choose(item) end
+      if item.file or item.fx then
+        item.count = pickerCount
+        run(item)
+      else
+        choose(item)
+      end
       return true
     elseif #matches > 1 then
       history[#history + 1] = entries
@@ -441,9 +457,22 @@ local function handle(key)
           entries, page = entry.children, 0
           return
         end
+        if visual and entry.motion then
+          visual.move(entry, count(), #history > 0)
+          if #history > 0 then entries, history = history[1].entries, {} end
+          digits, prefix, page = "", nil, 0
+          return
+        end
         gfx.quit()
+        if visual and entry.apply then
+          operate(entry.apply, {motion = "range", label = "time selection"}, 1)
+          return true
+        end
         if entry.picker then
-          title = entry.label
+          -- Freeze the repeat count before digits take on their picker meaning.
+          if digits ~= "" then prefix = count() end
+          digits, history, page = "", {}, 0
+          title, pickerCount = entry.label, entry.count
           return not start(entry.picker)
         end
         run(entry)
@@ -454,6 +483,7 @@ local function handle(key)
 end
 
 local function listen()
+  if visual and visual.project ~= r.EnumProjects(-1) then gfx.quit(); return end
   local focused = (gfx.getchar(65537) & 2) ~= 0
   if not focused and (hadFocus or r.time_precise() >= deadline) then
     gfx.quit()

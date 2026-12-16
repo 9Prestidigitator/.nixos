@@ -8,7 +8,8 @@
   trackEntries = [
     (repeatable (action "t" "New empty track" 40001))
     (repeatable (action "T" "New track above" "_SWS_INSRTTRKABOVE"))
-    (picker "q" "Find track template" "templates")
+    (action "m" "Group under compact parent" "_RS_group_tracks")
+    (repeatable (picker "q" "Find track template" "templates"))
     (action "r" "Rename last track" 40696)
     (repeatable (template "g" "Guitar Template" "rec_guitar.RTrackTemplate"))
     (repeatable (template "G" "Guitar Template (432 Hz)" "rec_guitar_432.RTrackTemplate"))
@@ -68,20 +69,45 @@
   ];
   target = key: label: motion: {inherit key label motion;};
   motion = key: label: name: (target key label name) // {count = "motion";};
+  objectMenus = [
+    (submenu "i" "Inside" objects)
+    (submenu "a" "Around" (map (entry: entry // {around = true;}) objects))
+  ];
+  timelineMotions = [
+    (motion "e" "To item end" "ending")
+    (motion "b" "To previous item start" "previous")
+    (motion "w" "To next item start" "next")
+    (motion "W" "To next group start" "nextGroup")
+    (motion "h" "To previous grid line" "left")
+    (motion "l" "To next grid line" "right")
+    (motion "H" "Back one measure" "prevMeasure")
+    (motion "L" "Forward one measure" "nextMeasure")
+    (target "^" "To first item start" "first")
+    (target "$" "To last item end" "last")
+  ];
+  visual = whichKey "visual" "Visual selection" (objectMenus
+    ++ timelineMotions
+    ++ [
+      (motion "j" "Extend tracks down" "trackDown")
+      (motion "k" "Extend tracks up" "trackUp")
+      (target "o" "Swap active edge" "swap")
+      (target "[" "Edit start" "startEdge")
+      (target "]" "Edit end" "endEdge")
+      {
+        key = "v";
+        label = "Finish selection";
+        finish = true;
+      }
+    ]
+    ++ map (op: {
+      inherit (op) key label;
+      apply = op.name;
+    })
+    operators);
   operatorEntries = op:
-    [
-      (submenu "i" "Inside" objects)
-      (submenu "a" "Around" (map (entry: entry // {around = true;}) objects))
-      (motion "e" "To item end" "ending")
-      (motion "b" "To previous item start" "previous")
-      (motion "w" "To next item start" "next")
-      (motion "W" "To next group start" "nextGroup")
-      (motion "h" "To previous grid line" "left")
-      (motion "l" "To next grid line" "right")
-      (motion "H" "Back one measure" "prevMeasure")
-      (motion "L" "Forward one measure" "nextMeasure")
-      (target "^" "To first item start" "first")
-      (target "$" "To last item end" "last")
+    objectMenus
+    ++ timelineMotions
+    ++ [
       (target "(" "To time selection start" "rangeStart")
       (target ")" "To time selection end" "rangeEnd")
       (target "t" "Inside time selection" "range")
@@ -140,7 +166,9 @@
   ];
 
   items = whichKey "items" "Items" [
-    (action "i" "Split at playhead" 40012)
+    (action "s" "Split at playhead" 40012)
+    (action "e" "Edit MIDI item at cursor" "_RS_edit_midi_at_cursor")
+    (action "p" "Item properties" 40009)
     (action "m" "Insert MIDI item" 40214)
   ];
 
@@ -160,6 +188,7 @@
   goTo = whichKey "go-to" "Go to" goEntries;
   goEntries = [
     (picker "q" "Find track" "tracks")
+    (repeatable (action "e" "Previous item end" "_${previousEnd.commandId}"))
     ((jump "g" "First track / track number" "first") // {count = "absolute";})
     (action "l" "Toggle Lane Visibility" 42638)
     (action "t" "Next Project Tab" 40861)
@@ -220,6 +249,7 @@
 
   nextItem = itemMotion "next" "Next item start on current track";
   previousItem = itemMotion "previous" "Previous item start on current track";
+  previousEnd = itemMotion "previous_end" "Previous item end on current track";
   itemEnd = itemMotion "ending" "Current or next item end on current track";
 
   fit = target: command: {
@@ -336,8 +366,11 @@
         then builtins.toJSON name
         else "nil"
       }
-      ${lib.optionalString (isOperator || name == "count") ''
-        local operate = dofile("${editor}")
+      ${lib.optionalString (isOperator || name == "count" || name == "visual") ''
+        local operate, beginVisual = dofile("${editor}")
+      ''}
+      ${lib.optionalString (name == "visual") ''
+        local visual = beginVisual()
       ''}
       ${builtins.readFile ../_scripts/which-key.lua}
     '';
@@ -359,6 +392,7 @@ in {
           "Shift+G" = "_RS_last_track";
           Escape = "_RS_clear_selection";
           Z = "_${view.commandId}";
+          V = "_${visual.commandId}";
 
           "%" = 1068;
 
@@ -511,6 +545,40 @@ in {
         }
         scriptsMenu
         {
+          path = "User/edit-midi-at-cursor.lua";
+          commandId = "RS_edit_midi_at_cursor";
+          description = "Open MIDI item at edit cursor on current track";
+          source = pkgs.writeText "edit-midi-at-cursor.lua" ''
+            local r = reaper
+            local track = r.GetLastTouchedTrack()
+            if not track or not r.IsTrackSelected(track) then track = r.GetSelectedTrack(0, 0) end
+            if not track then return end
+
+            local cursor = r.GetCursorPosition()
+            for i = r.CountTrackMediaItems(track) - 1, 0, -1 do
+              local item = r.GetTrackMediaItem(track, i)
+              local start = r.GetMediaItemInfo_Value(item, "D_POSITION")
+              if start <= cursor and cursor < start + r.GetMediaItemInfo_Value(item, "D_LENGTH") then
+                local take = r.GetActiveTake(item)
+                if take and r.TakeIsMIDI(take) then
+                  r.SelectAllMediaItems(0, false)
+                  r.SetMediaItemSelected(item, true)
+                  r.UpdateArrange()
+                  r.Main_OnCommand(40153, 0)
+                  return
+                end
+              end
+            end
+          '';
+        }
+        {
+          path = "User/group-tracks.lua";
+          commandId = "RS_group_tracks";
+          description = "Group selected tracks under a compact, height-locked parent";
+          source = ../_scripts/group-tracks.lua;
+        }
+        visual
+        {
           path = "User/open-project-directory.lua";
           commandId = "RS_open_project_directory";
           description = "Open project directory in the system file manager";
@@ -566,6 +634,7 @@ in {
         expandFineRight
         nextItem
         previousItem
+        previousEnd
         itemEnd
 
         (fit "project" "_SWS_VZOOMFIT")
