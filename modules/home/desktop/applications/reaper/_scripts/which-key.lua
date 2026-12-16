@@ -201,7 +201,7 @@ local function execute(entry)
     local cursor = r.GetCursorPosition()
     local playing = (r.GetPlayState() & 1) ~= 0
     if playing then r.SetEditCurPos(r.GetPlayPosition(), false, false) end
-    r.Main_OnCommand(entry.edge == "left" and 40625 or 40626, 0)
+    r.Main_OnCommand(entry.edge == "left" and 40222 or 40223, 0)
     if playing then r.SetEditCurPos(cursor, false, false) end
     return
   end
