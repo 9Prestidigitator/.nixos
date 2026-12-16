@@ -15,7 +15,7 @@
     programs.reaper = {
       enable = true;
       configPath = "${config.xdg.configHome}/${reaper-config}";
-      
+
       experimental.swell-wayland.enable = true;
 
       theme = {
@@ -34,8 +34,16 @@
       swell.colortheme = {
         enable = true;
         preset = "stylix";
+        settings = {
+          default_font_face = "Geist";
+          default_font_size = 14;
+          menubar_font_size = 13;
+        };
       };
     };
+
+    home.packages = [pkgs.ibm-plex pkgs.inter pkgs.geist-font];
+    fonts.fontconfig.enable = true;
 
     persist.directories = [".config/${reaper-config}"];
   };
