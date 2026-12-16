@@ -18,7 +18,7 @@ local function activeTrack()
   return track
 end
 
-local timelineUnit = {grid = true, beat = true, measure = true, region = true, range = true}
+local timelineUnit = {grid = true, beat = true, measure = true, region = true, range = true, loop = true}
 
 local function adjacent(position, command, count)
   local cursor = r.GetCursorPosition()
@@ -66,10 +66,10 @@ end
 local steps = {left = 40646, right = 40647, prevMeasure = 40840, nextMeasure = 40839}
 local function boundaries(tracks, motion, cursor, count)
   if steps[motion] then return cursor, adjacent(cursor, steps[motion], count) end
-  if motion == "range" or motion == "rangeStart" or motion == "rangeEnd" then
-    local a, b = r.GetSet_LoopTimeRange(false, false, 0, 0, false)
+  if motion == "loop" or motion == "range" or motion == "rangeStart" or motion == "rangeEnd" then
+    local a, b = r.GetSet_LoopTimeRange(false, motion == "loop", 0, 0, false)
     if b <= a then return end
-    if motion == "range" then return a, b end
+    if motion == "loop" or motion == "range" then return a, b end
     return cursor, motion == "rangeStart" and a or b
   end
   if motion == "measure" then

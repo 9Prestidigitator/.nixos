@@ -139,6 +139,8 @@
       };
 
       editingBehavior = {
+        linkLoopPointsToTimeSelection = false;
+
         mouseModifiers = {
           importedContexts = with reaperMouse; [
             contexts.arrange.middleDrag

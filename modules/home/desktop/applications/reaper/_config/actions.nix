@@ -72,6 +72,7 @@
     (motion "b" "Beat" "beat")
     (target "f" "Folder" "folder")
     (motion "g" "Grid division" "grid")
+    (target "l" "Loop selection" "loop")
     (motion "m" "Measure" "measure")
     (target "p" "Project" "project")
     (motion "r" "Region" "region")
@@ -169,7 +170,7 @@
     (picker "d" "Toggle FX offline" "offline")
     (picker "D" "Delete FX" "delete")
     (submenu "i" "Insert plugin" insertPlugin)
-    (picker "o" "Toggle Track FX" "fx")
+    (picker "o" "Toggle Track FX Windows" "fx")
   ];
 
   insertPlugin = [
@@ -253,8 +254,8 @@
         label = "Show project end";
         extendView = "end";
       }
-      (boundary "[" "Set time selection start" "left")
-      (boundary "]" "Set time selection end" "right")
+      (boundary "[" "Set loop start" "left")
+      (boundary "]" "Set loop end" "right")
       (action "f" "Cycle track folder state" 1041)
       (target "s" "Fit selected items" "selectedItems")
       (target "z" "Fit whole project" "project")
@@ -433,7 +434,7 @@ in {
           G = "_${goTo.commandId}";
           "Shift+G" = "_RS_last_track";
           Escape = "_RS_clear_selection";
-          "Shift+Escape" = "_XENAK_REMOVETIMESEL";
+          "Shift+Escape" = "_RS_clear_loop";
           Tab = 1042;
           Z = "_${view.commandId}";
           V = "_${visual.commandId}";
@@ -449,8 +450,8 @@ in {
 
           "^" = 40042;
           "$" = 40043;
-          "[" = 40630;
-          "]" = 40631;
+          "[" = 40632;
+          "]" = 40633;
 
           # Grid navigation and time selection
           "Ctrl+H" = "_${fineLeft.commandId}";
@@ -553,6 +554,24 @@ in {
       ++ countScripts
       ++ [
         {
+          path = "User/clear-loop.lua";
+          commandId = "RS_clear_loop";
+          description = "Clear loop points and preserve time selection";
+          source = pkgs.writeText "clear-loop.lua" ''
+            local r = reaper
+            local a, b = r.GetSet_LoopTimeRange(false, true, 0, 0, false)
+            if b <= a then return end
+
+            -- The native link action re-syncs the ranges when re-enabled.
+            local link = r.SNM_GetIntConfigVar("locklooptotime", -1)
+            if link < 0 then return end
+            if link ~= 0 then r.SNM_SetIntConfigVar("locklooptotime", 0) end
+            r.GetSet_LoopTimeRange(true, true, 0, 0, false)
+            if link ~= 0 then r.SNM_SetIntConfigVar("locklooptotime", link) end
+            r.UpdateTimeline()
+          '';
+        }
+        {
           path = "User/clear-selection.lua";
           commandId = "RS_clear_selection";
           description = "Clear item, time, then track selection";
@@ -562,7 +581,7 @@ in {
             if r.CountSelectedMediaItems(0) > 0 then
               r.Main_OnCommand(40289, 0) -- Unselect all items
             elseif finish > start then
-              r.GetSet_LoopTimeRange(true, false, 0, 0, false)
+              r.Main_OnCommand(r.NamedCommandLookup("_XENAK_REMOVETIMESEL"), 0)
             elseif r.CountSelectedTracks2(0, true) > 0 then
               r.Main_OnCommand(40297, 0) -- Unselect all tracks
               r.SetTrackSelected(r.GetMasterTrack(0), false)
