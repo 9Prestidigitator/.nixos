@@ -139,6 +139,23 @@ in {
   host.name = "iso";
   image.fileName = "nixos-installer.iso";
 
+  programs.fish.enable = true;
+  users.users = {
+    nixos.shell = pkgs.fish;
+    root.shell = pkgs.fish;
+  };
+
+  services.logind.settings.Login = {
+    HandleLidSwitch = "ignore";
+    HandleLidSwitchExternalPower = "ignore";
+    HandleLidSwitchDocked = "ignore";
+  };
+
+  systemd.sleep.settings.Sleep = {
+    AllowSuspend = "no";
+    AllowHibernation = "no";
+  };
+
   environment.systemPackages = with pkgs; [
     neovim
     disko
