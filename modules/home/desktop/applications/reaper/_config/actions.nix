@@ -6,40 +6,40 @@
   ...
 }: let
   trackEntries = [
-    (repeatable (action "t" "New empty track" 40001))
-    (repeatable (action "T" "New track above" "_SWS_INSRTTRKABOVE"))
-    (action "m" "Group under compact parent" "_RS_group_tracks")
     (submenu "c" "Lanes and comping" [
       (action "a" "Enable lanes and start a new comp" "_custom_start_comp")
-      (action "x" "Stop comping" 42692)
-      (action "v" "Toggle collapsed lanes" 42638)
-      (action "s" "Toggle big/small lanes" 42704)
-      (action "j" "Play only next lane" 42482)
-      (action "k" "Play only previous lane" 42481)
-      (action "n" "Add empty lane at bottom" 42647)
       (action "d" "Delete lanes without media" 42689)
       (action "D" "Delete lanes without comp areas, including media" 42690)
       (action "e" "Delete empty comp areas" 42954)
+      (action "j" "Play only next lane" 42482)
+      (action "k" "Play only previous lane" 42481)
+      (action "n" "Add empty lane at bottom" 42647)
+      (action "s" "Toggle big/small lanes" 42704)
+      (action "v" "Toggle collapsed lanes" 42638)
+      (action "x" "Stop comping" 42692)
     ])
-    (repeatable (picker "q" "Find track template" "templates"))
-    (action "r" "Rename last track" 40696)
     (repeatable (template "g" "Guitar Template" "rec_guitar.RTrackTemplate"))
     (repeatable (template "G" "Guitar Template (432 Hz)" "rec_guitar_432.RTrackTemplate"))
+    (action "m" "Group under compact parent" "_RS_group_tracks")
+    (repeatable (picker "q" "Find track template" "templates"))
+    (action "r" "Rename last track" 40696)
+    (repeatable (action "t" "New empty track" 40001))
+    (repeatable (action "T" "New track above" "_SWS_INSRTTRKABOVE"))
   ];
   trackTemplates = whichKey "track-templates" "Tracks" trackEntries;
 
   # A count repeats ordinary actions, but operators resolve one range before editing.
   repeatable = entry: entry // {count = "repeat";};
   motions = map repeatable [
-    (action "h" "Grid left" 40646)
-    (action "l" "Grid right" 40647)
-    (action "j" "Next track" 40285)
-    (action "k" "Previous track" 40286)
-    (action "J" "Extend selection down" 40287)
-    (action "K" "Extend selection up" 40288)
-    (action "w" "Next item" "_${nextItem.commandId}")
     (action "b" "Previous item" "_${previousItem.commandId}")
     (action "e" "Item end" "_${itemEnd.commandId}")
+    (action "h" "Grid left" 40646)
+    (action "j" "Next track" 40285)
+    (action "J" "Extend selection down" 40287)
+    (action "k" "Previous track" 40286)
+    (action "K" "Extend selection up" 40288)
+    (action "l" "Grid right" 40647)
+    (action "w" "Next item" "_${nextItem.commandId}")
   ];
   shortcut = key:
     if key == lib.toUpper key
@@ -69,16 +69,16 @@
     }
   ];
   objects = [
-    (motion "w" "Item" "item")
-    (motion "W" "Touching items" "group")
     (motion "b" "Beat" "beat")
-    (motion "m" "Measure" "measure")
+    (target "f" "Folder" "folder")
     (motion "g" "Grid division" "grid")
+    (motion "m" "Measure" "measure")
+    (target "p" "Project" "project")
     (motion "r" "Region" "region")
     (target "s" "Time selection" "range")
     (target "t" "Track" "track")
-    (target "f" "Folder" "folder")
-    (target "p" "Project" "project")
+    (motion "w" "Item" "item")
+    (motion "W" "Touching items" "group")
   ];
   target = key: label: motion: {inherit key label motion;};
   motion = key: label: name: (target key label name) // {count = "motion";};
@@ -87,22 +87,22 @@
     (submenu "a" "Around" (map (entry: entry // {around = true;}) objects))
   ];
   timelineMotions = [
-    (motion "e" "To item end" "ending")
+    (target "$" "To last item end" "last")
+    (target "^" "To first item start" "first")
     (motion "b" "To previous item start" "previous")
+    (motion "e" "To item end" "ending")
+    (motion "h" "To previous grid line" "left")
+    (motion "H" "Back one measure" "prevMeasure")
+    (motion "l" "To next grid line" "right")
+    (motion "L" "Forward one measure" "nextMeasure")
     (motion "w" "To next item start" "next")
     (motion "W" "To next group start" "nextGroup")
-    (motion "h" "To previous grid line" "left")
-    (motion "l" "To next grid line" "right")
-    (motion "H" "Back one measure" "prevMeasure")
-    (motion "L" "Forward one measure" "nextMeasure")
-    (target "^" "To first item start" "first")
-    (target "$" "To last item end" "last")
   ];
   trackMotions = [
-    (motion "j" "Extend tracks down" "trackDown")
-    (motion "k" "Extend tracks up" "trackUp")
     (submenu "g" "Go to" [(motion "g" "First track / track number" "trackFirst")])
     (motion "G" "Last track / track number" "trackLast")
+    (motion "j" "Extend tracks down" "trackDown")
+    (motion "k" "Extend tracks up" "trackUp")
   ];
   visual = whichKey "visual" "Visual selection" visualEntries;
   visualEntries =
@@ -165,74 +165,74 @@
   }) (map toString (lib.range 1 9));
 
   plugins = whichKey "plugins" "Plugins" [
-    (submenu "i" "Insert plugin" insertPlugin)
-    (picker "o" "Toggle Track FX" "fx")
     (picker "b" "Toggle FX bypass" "bypass")
     (picker "d" "Toggle FX offline" "offline")
     (picker "D" "Delete FX" "delete")
+    (submenu "i" "Insert plugin" insertPlugin)
+    (picker "o" "Toggle Track FX" "fx")
   ];
 
   insertPlugin = [
-    (picker "q" "Find installed FX" "plugins")
-    (action "p" "Open FX browser" 40271)
-    (plugin "T" "TONE3000" "VST3: TONE3000 (TONE3000)")
-    (plugin "s" "Serum 2" "VST3i: Serum 2 (Xfer Records)")
-    (plugin "S" "Serum 2 FX" "VST3: Serum 2 FX (Xfer Records)")
-    (plugin "i" "JS Inflator" "VST3: JS Inflator (yg331)")
-    (plugin "G" "Global Sampler" "JS: Global Sampler")
-    (cockos "e" "ReaEQ")
     (cockos "c" "ReaComp")
-    (cockos "g" "ReaGate")
-    (cockos "t" "ReaTune")
     (cockos "d" "ReaDelay")
+    (cockos "e" "ReaEQ")
+    (cockos "g" "ReaGate")
+    (plugin "G" "Global Sampler" "JS: Global Sampler")
+    (plugin "i" "JS Inflator" "VST3: JS Inflator (yg331)")
+    (action "p" "Open FX browser" 40271)
+    (picker "q" "Find installed FX" "plugins")
     (cockos "r" "ReaVerbate")
     (cockos "R" "ReaVerb")
+    (plugin "s" "Serum 2" "VST3i: Serum 2 (Xfer Records)")
+    (plugin "S" "Serum 2 FX" "VST3: Serum 2 FX (Xfer Records)")
+    (cockos "t" "ReaTune")
+    (plugin "T" "TONE3000" "VST3: TONE3000 (TONE3000)")
   ];
 
   items = whichKey "items" "Items" [
-    (action "s" "Split at playhead" 40012)
     (action "e" "Edit MIDI item at cursor" "_RS_edit_midi_at_cursor")
-    (action "p" "Item properties" 40009)
     (action "m" "Insert MIDI item" 40214)
+    (action "p" "Item properties" 40009)
+    (action "s" "Split at playhead" 40012)
   ];
 
   scriptsMenu = whichKey "scripts" "Scripts" [
-    (action "v" "Toggle mouse-centered zoom" "_RS_zoom_center")
-    (action "e" "Open project directory" "_RS_open_project_directory")
-    (action "l" "Export Logic project" "_RS_export_logic")
-    (action "i" "Render selected DIs" "_RS_render_di")
-    (action "s" "Separate item into stems" "_RS_separate_stems")
     (submenu "c" "Track colors" [
       (action "c" "Random SWS palette color" "_SWS_TRACKRANDCOL")
       (action "g" "Gradient between tracks" "_RS_track_color_span")
     ])
+    (action "e" "Open project directory" "_RS_open_project_directory")
+    (action "i" "Render selected DIs" "_RS_render_di")
+    (action "l" "Export Logic project" "_RS_export_logic")
+    (action "s" "Separate item into stems" "_RS_separate_stems")
+    (action "v" "Toggle mouse-centered zoom" "_RS_zoom_center")
     (submenu "w" "Windows" windows)
   ];
 
   goTo = whichKey "go-to" "Go to" goEntries;
   goEntries = [
-    (picker "q" "Find track" "tracks")
     (repeatable (action "e" "Previous item end" "_${previousEnd.commandId}"))
     ((jump "g" "First track / track number" "first") // {count = "absolute";})
     (action "n" "New Project Tab" 40859)
+    (action "p" "Preferences" 40016)
+    (picker "q" "Find track" "tracks")
     (action "t" "Next Project Tab" 40861)
     (action "T" "Previous Project Tab" 40862)
-    (action "p" "Preferences" 40016)
   ];
 
   windows = [
     (action "g" "Snap/grid settings" 40071)
-    (action "r" "Render" 40015)
-    (action "t" "Tap Tempo" "_RSfc9d5d2c7b02b7984564819f689b3bbf279dae50")
     (action "m" "Metronome settings" 40363)
-    (action "u" "Undo history" 40072)
+    (action "r" "Render" 40015)
     (action "s" "Global Sampler" "_RS5f688cc3f0ccdcb59dbeec10cfae4545059b5f20")
+    (action "t" "Tap Tempo" "_RSfc9d5d2c7b02b7984564819f689b3bbf279dae50")
+    (action "u" "Undo history" 40072)
   ];
 
   record = whichKey "record" "Record" [
-    (action "r" "Record" 1013)
     (action "a" "Toggle Arm Track" 9)
     (action "g" "Normal recording" 40252)
+    (action "r" "Record" 1013)
     (action "t" "Time selection auto-punch" 40076)
   ];
 
@@ -270,7 +270,18 @@
     picker = kind;
   };
   boundary = key: label: edge: {inherit key label edge;};
-  submenu = key: label: children: {inherit key label children;};
+  # Sort composed menus too, keeping shifted keys beside their lowercase bindings.
+  sortBindings = lib.sort (a: b: let
+    left = lib.toLower a.key;
+    right = lib.toLower b.key;
+  in
+    if left == right
+    then a.key > b.key
+    else left < right);
+  submenu = key: label: children: {
+    inherit key label;
+    children = sortBindings children;
+  };
   action = key: label: command: {inherit key label command;};
   template = key: label: file: {inherit key label file;};
   plugin = key: label: fx: {inherit key label fx;};
@@ -384,7 +395,7 @@
     source = pkgs.writeText "which-key-${name}.lua" ''
       local title = ${lib.generators.toLua {} title}
       local fontFace = ${lib.generators.toLua {} font}
-      local entries = ${lib.generators.toLua {} entries}
+      local entries = ${lib.generators.toLua {} (sortBindings entries)}
       local initialCount = ${
         if name == "count"
         then "..."
