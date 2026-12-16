@@ -486,6 +486,7 @@ in {
             end
           '';
         }
+
         {
           path = "User/separate-stems.lua";
           commandId = "RS_separate_stems";
@@ -510,6 +511,13 @@ in {
           description = "Render selected tracks as dry DIs";
           source = ../_scripts/render-di.lua;
         }
+        {
+          path = "User/track-color-span.lua";
+          commandId = "RS_track_color_span";
+          description = "Color tracks between selected endpoints";
+          source = ../_scripts/track-color-span.lua;
+        }
+
         goTo
         items
         fineLeft
@@ -521,26 +529,16 @@ in {
         nextItem
         previousItem
         itemEnd
-        {
-          path = "User/track-color-span.lua";
-          commandId = "RS_track_color_span";
-          description = "Color tracks between selected endpoints";
-          source = ../_scripts/track-color-span.lua;
-        }
+
         (fit "project" "_SWS_VZOOMFIT")
         (fit "selected" "_SWS_VZOOMFIT")
         (fit "items" "_SWS_HZOOMITEMS")
         (fit "time" "_SWS_TOGZOOMHORIZ_TSEL")
+
         record
         view
         trackTemplates
         plugins
-        {
-          path = "User/random-selected-track-color-gradient.lua";
-          commandId = "RS_random_selected_track_color_gradient";
-          description = "Set selected tracks to a random color gradient";
-          source = ../_scripts/random-selected-track-color-gradient.lua;
-        }
       ];
   };
 }
