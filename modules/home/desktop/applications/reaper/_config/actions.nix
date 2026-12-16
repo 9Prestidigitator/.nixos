@@ -45,8 +45,10 @@
   ];
 
   scriptsMenu = whichKey "scripts" "Scripts" [
+    (action "e" "Open project directory" "_RS_open_project_directory")
     (action "l" "Export Logic project" "_RS_export_logic")
     (action "i" "Render selected DIs" "_RS_render_di")
+    (action "s" "Separate item into stems" "_RS_separate_stems")
     (submenu "c" "Track colors" [
       (action "c" "Random SWS palette color" "_SWS_TRACKRANDCOL")
       (action "g" "Gradient between tracks" "_RS_track_color_span")
@@ -149,6 +151,26 @@
   expandFineRight = gridMotion "expand_fine" "right";
 
   font = config.programs.reaper.swell.colortheme.settings.default_font_face;
+
+  stemModel = pkgs.fetchurl {
+    name = "htdemucs_6s.safetensors";
+    url = "https://huggingface.co/set-soft/audio_separation/resolve/939723568b2dca203e61cc7294317ba38549964f/Demucs/htdemucs_6s.safetensors";
+    hash = "sha256-9W/mZvC786ZFdkhW7ZD4xd2M9EMLHZZJuU4p7EWqkFc=";
+  };
+  stemWorker = pkgs.writeShellScript "reaper-stems" ''
+    set -eu
+    cd -- "$1"
+    exec >separation.log 2>&1
+    trap 'echo failed > status' EXIT
+    export PATH="${lib.makeBinPath [pkgs.coreutils]}:$PATH"
+    export XDG_CACHE_HOME="''${XDG_CACHE_HOME:-$HOME/.cache}/reaper-stems"
+    mkdir -p "$XDG_CACHE_HOME/demucs-rs"
+    ln -sfn ${stemModel} "$XDG_CACHE_HOME/demucs-rs/htdemucs_6s.safetensors"
+    ${lib.getExe pkgs.demucs-rs} -m htdemucs_6s -o . mix.wav
+    rm -- mix.wav
+    trap - EXIT
+    echo done > status
+  '';
 
   logicWriter = pkgs.fetchzip {
     url = "https://codeload.github.com/jonkubis/LogicProFormatWriter/tar.gz/9e1e52a79f7c4c558020c1fa64cd4685a937babe";
@@ -302,6 +324,29 @@ in {
 
     scripts = [
       scriptsMenu
+      {
+        path = "User/open-project-directory.lua";
+        commandId = "RS_open_project_directory";
+        description = "Open project directory in the system file manager";
+        source = pkgs.writeText "open-project-directory.lua" ''
+          local _, file = reaper.EnumProjects(-1)
+          local directory = file:match("^(.*[/\\])")
+          if not directory then
+            reaper.ShowMessageBox("Save the project first.", "Open project directory", 0)
+          elseif not reaper.CF_ShellExecute(directory) then
+            reaper.ShowMessageBox("Could not open " .. directory, "Open project directory", 0)
+          end
+        '';
+      }
+      {
+        path = "User/separate-stems.lua";
+        commandId = "RS_separate_stems";
+        description = "Separate selected audio item into six stems";
+        source = pkgs.writeText "separate-stems.lua" ''
+          local worker = "${stemWorker}"
+          ${builtins.readFile ../_scripts/separate-stems.lua}
+        '';
+      }
       {
         path = "User/export-logic.lua";
         commandId = "RS_export_logic";

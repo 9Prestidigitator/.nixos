@@ -1,5 +1,6 @@
 local r = reaper
 local picker, history, page = entries.picker, {}, 0
+local numbered = false
 local pageSize = 16
 local homeRowKeys = "asdfghjklqwertyuiopzxcvbnm"
 local formats = {VST=true, VST3=true, CLAP=true, JS=true, LV2=true, AU=true, DX=true}
@@ -71,9 +72,11 @@ local function candidates(kind)
   if kind == "plugins" or kind == "templates" then
     table.sort(items, function(a, b) return a.label:lower() < b.label:lower() end)
   end
+  -- Keep the original digit policy even when narrowing or going back.
+  numbered = #items <= 10
   for i, item in ipairs(items) do
     item.index = i - 1
-    item.letters = item.label:lower():gsub("[^a-z]", "")
+    item.letters = item.label:lower():gsub(numbered and "[^a-z]" or "[^a-z0-9]", "")
   end
   local empty = {fx="This track has no FX.", tracks="No tracks in project.",
     plugins="No installed FX found.", templates="No track templates found."}
@@ -234,7 +237,7 @@ local function draw()
     local entry = entries[offset + i]
     gfx.x, gfx.y = 16, 10 + (i - 1) * 28
     gfx.set(0.55, 0.85, 1, 1)
-    local digit = picker and entry.index < 10 and ((entry.index + 1) % 10) .. " / " or ""
+    local digit = numbered and ((entry.index + 1) % 10) .. " / " or ""
     gfx.drawstr(digit .. entry.key)
     gfx.x = 76
     gfx.set(1, 1, 1, 1)
@@ -265,7 +268,7 @@ local function handle(key)
   if picker then
     local matches = {}
     for _, entry in ipairs(entries) do
-      if entry.key == char:lower() or (entry.index < 10 and tonumber(char) == (entry.index + 1) % 10) then
+      if entry.key == char:lower() or (numbered and tonumber(char) == (entry.index + 1) % 10) then
         matches[#matches + 1] = entry
       end
     end
