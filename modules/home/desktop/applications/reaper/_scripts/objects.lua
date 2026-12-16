@@ -1,15 +1,9 @@
-local function snapshot(entry)
+local function objectTracks(entry)
   local tracks, seen = {}, {}
   local function add(track)
     if seen[track] then return end
     seen[track] = true
-    local clips = {}
-    for i = 0, r.CountTrackMediaItems(track) - 1 do
-      local item = r.GetTrackMediaItem(track, i)
-      local a = r.GetMediaItemInfo_Value(item, "D_POSITION")
-      clips[#clips + 1] = {item = item, a = a, b = a + r.GetMediaItemInfo_Value(item, "D_LENGTH")}
-    end
-    tracks[#tracks + 1] = clips
+    tracks[#tracks + 1] = track
   end
   if entry.motion == "project" then
     for i = 0, r.CountTracks(0) - 1 do add(r.GetTrack(0, i)) end
@@ -36,8 +30,22 @@ local function snapshot(entry)
   return tracks
 end
 
+local function snapshot(entry, tracks)
+  local result = {}
+  for _, track in ipairs(tracks or objectTracks(entry)) do
+    local clips = {}
+    for i = 0, r.CountTrackMediaItems(track) - 1 do
+      local item = r.GetTrackMediaItem(track, i)
+      local a = r.GetMediaItemInfo_Value(item, "D_POSITION")
+      clips[#clips + 1] = {item = item, a = a, b = a + r.GetMediaItemInfo_Value(item, "D_LENGTH")}
+    end
+    result[#result + 1] = clips
+  end
+  return result
+end
+
 local function include(target, clip)
-  if r.GetMediaItemInfo_Value(clip.item, "C_LOCK") & 1 ~= 0 then return end
+  if not target.view and r.GetMediaItemInfo_Value(clip.item, "C_LOCK") & 1 ~= 0 then return end
   target.items[#target.items + 1] = clip
   if target.whole then
     target.a = math.min(target.a or clip.a, clip.a)
@@ -70,10 +78,11 @@ local function itemObject(target, clips, cursor, count, grouped)
   end
 end
 
-local function resolve(entry, count, position)
+local function resolve(entry, count, position, view)
   local cursor, motion = position or r.GetCursorPosition(), entry.motion
-  local tracks = snapshot(entry)
-  local target = {items = {}, around = entry.around, whole = true}
+  local scope = objectTracks(entry)
+  local tracks = snapshot(entry, scope)
+  local target = {items = {}, around = entry.around, whole = true, view = view, tracks = scope}
   local item = motion == "item" or motion == "group"
   local all = motion == "track" or motion == "folder" or motion == "project"
   if not item and not all and motion ~= "whole" then
@@ -97,5 +106,5 @@ local function resolve(entry, count, position)
       end
     end
   end
-  if #target.items > 0 then return target end
+  if #target.items > 0 or (view and (all or target.a)) then return target end
 end

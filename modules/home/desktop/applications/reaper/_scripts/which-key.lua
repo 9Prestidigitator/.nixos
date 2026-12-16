@@ -2,11 +2,12 @@ local r = reaper
 local picker, history, page = entries.picker, {}, 0
 local numbered, pickerCount = false, nil
 local finishKey
-if visual then
+local function setFinishKey()
   for _, entry in ipairs(entries) do
     if entry.finish then finishKey = entry.key:byte() end
   end
 end
+if visual then setFinishKey() end
 local pageSize = math.max(16, #entries)
 local digits, prefix = initialCount or "", nil
 local function count()
@@ -182,7 +183,19 @@ local function choose(item)
 end
 
 local function execute(entry)
-  if entry.motion then return operate(operator, entry, count()) end
+  if entry.motion then return operate(operator, entry, count(), prefix ~= nil or digits ~= "") end
+
+  if entry.extendView then
+    local left, right = r.GetSet_ArrangeView2(0, false, 0, 0)
+    if entry.extendView == "start" then
+      left = math.min(left, 0)
+    else
+      local finish = r.GetProjectLength(0)
+      if finish > right then right = finish + (finish - left) * 0.01 end
+    end
+    r.GetSet_ArrangeView2(0, true, 0, 0, left, right)
+    return
+  end
 
   if entry.edge then
     local cursor = r.GetCursorPosition()
@@ -334,6 +347,7 @@ local function header(total, right)
 end
 
 local function draw()
+  if visual and visual.draw then visual.draw() end
   local choices = visible()
   local offset = page * pageSize
   local rows = math.min(pageSize, #choices - offset)
@@ -448,6 +462,15 @@ local function handle(key)
   else
     for _, entry in ipairs(visible()) do
       if char == entry.key then
+        if entry.visual then
+          prefix, digits, initialCount = count(), "", nil
+          entries, history, page = entry.children, {}, 0
+          title, visual = entry.label, beginVisual()
+          visual.exitAfterMotion = true
+          pageSize = math.max(pageSize, #entries)
+          setFinishKey()
+          return
+        end
         if entry.children then
           history[#history + 1] = {
             entries = entries, digits = digits, prefix = prefix, operator = operator, label = entry.label,
@@ -458,7 +481,8 @@ local function handle(key)
           return
         end
         if visual and entry.motion then
-          visual.move(entry, count(), #history > 0)
+          visual.move(entry, count(), #history > 0, prefix ~= nil or digits ~= "")
+          if visual.exitAfterMotion then gfx.quit(); return true end
           if #history > 0 then entries, history = history[1].entries, {} end
           digits, prefix, page = "", nil, 0
           return
