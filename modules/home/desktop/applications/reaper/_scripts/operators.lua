@@ -91,8 +91,9 @@ end
 
 -- The track and timeline anchors are independent. Crossing either one reverses
 -- the selection direction without resetting the other axis.
-local function beginVisual()
-  local a, b = r.GetSet_LoopTimeRange(false, false, 0, 0, false)
+local function beginVisual(mode)
+  local loop = mode == "loop"
+  local a, b = r.GetSet_LoopTimeRange(false, loop, 0, 0, false)
   local cursor = r.GetCursorPosition()
   local anchor, edge = cursor, cursor
   if b > a then
@@ -134,7 +135,10 @@ local function beginVisual()
     r.UpdateArrange()
   end
 
-  local visual = {project = r.EnumProjects(-1)}
+  local visual = {
+    project = r.EnumProjects(-1),
+    target = {motion = mode, label = loop and "loop" or "time selection"},
+  }
   function visual.side()
     local side = edge == anchor and "Anchor" or (edge < anchor and "Start" or "End")
     if not trackEdge then return side end
@@ -179,7 +183,7 @@ local function beginVisual()
         anchor, edge = edge, anchor
       end
     elseif object then
-      -- Musical units can define a time selection even on an empty track.
+      -- Musical units can define a range even on an empty track.
       if not entry.around and timelineUnit[motion] then
         local left, right = boundaries({}, motion, edge, count)
         if not right then return end
@@ -195,7 +199,7 @@ local function beginVisual()
       edge = destination
     end
     if math.abs(edge - anchor) < epsilon then edge = anchor end
-    timeSelection(math.min(anchor, edge), math.max(anchor, edge))
+    r.GetSet_LoopTimeRange(true, loop, math.min(anchor, edge), math.max(anchor, edge), false)
     r.SetEditCurPos(edge, true, false)
     r.UpdateArrange()
   end
