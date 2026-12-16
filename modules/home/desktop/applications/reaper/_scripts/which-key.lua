@@ -190,7 +190,7 @@ local function execute(entry)
   if entry.target then
     local tracks = r.CountTracks(0)
     if tracks == 0 then return end
-    local index = entry.target == "first" and math.min(count(), tracks) - 1 or tracks - 1
+    local index = math.min(count(), tracks) - 1
     selectTrack(reaper.GetTrack(0, index), false)
     return
   end
@@ -248,7 +248,23 @@ local function menuRows(menu)
   return math.min(pageSize, rows)
 end
 
-local deadline, hadFocus
+local rowHeight, padding, headerHeight, footerHeight = 25, 5, 35, 32
+local colors = {
+  background = 0x171a23, stripe = 0x1d212c, rule = 0x353a4c,
+  header = 0x24283a, keycap = 0x263c4b, badge = 0x443831,
+  key = 0x86d9ed, label = 0xe7eaf0, branch = 0xc6b6fa,
+  accent = 0xf2c886, muted = 0xa5afbf,
+}
+
+local function color(rgb)
+  gfx.set((rgb >> 16) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255, 1)
+end
+
+local function height(rows)
+  return headerHeight + padding * 2 + rows * rowHeight + footerHeight
+end
+
+local deadline, hadFocus, window, lastRows
 local function start(kind)
   picker = kind
   if picker then
@@ -260,35 +276,125 @@ local function start(kind)
     end
     hints(entries)
   end
-  local rows = menuRows(entries)
-  gfx.init("REAPER which-key - " .. title, picker and 460 or 320, 28 * (rows + 1) + 16)
-  gfx.setfont(1, fontFace, 17)
+  local name = "REAPER which-key - " .. title
+  lastRows = menuRows(entries)
+  gfx.init(name, picker and 460 or 300, height(lastRows))
+  window = r.JS_Window_Resize and r.JS_Window_Find(name, true)
+  gfx.setfont(1, fontFace, 18)
+  gfx.setfont(2, fontFace, 18, string.byte("b"))
+  gfx.setfont(3, fontFace, 16)
   deadline, hadFocus = r.time_precise() + 1, false
   return true
 end
 
-local function draw()
-  local entries = visible()
-  local offset = page * pageSize
-  local rows = math.min(pageSize, #entries - offset)
-  for i = 1, rows do
-    local entry = entries[offset + i]
-    gfx.x, gfx.y = 16, 10 + (i - 1) * 28
-    gfx.set(0.55, 0.85, 1, 1)
-    local digit = numbered and ((entry.index + 1) % 10) .. " / " or ""
-    gfx.drawstr(digit .. entry.key)
-    gfx.x = 76
-    gfx.set(1, 1, 1, 1)
-    gfx.drawstr(entry.label .. (entry.status or ""))
+-- Keep focus and the window position stable when the visible choices change.
+local function fitRows(rows)
+  if not window or rows == lastRows then return end
+  lastRows = rows
+  local ok, x, y, right, bottom = r.JS_Window_GetRect(window)
+  if ok then
+    local frame = math.abs(bottom - y) - gfx.h
+    r.JS_Window_Resize(window, right - x, height(rows) + frame)
   end
-  gfx.set(0.7, 0.7, 0.7, 1)
-  gfx.x, gfx.y = 16, 10 + rows * 28
-  local footer = "Esc   Cancel"
-  if prefix or digits ~= "" then footer = "×" .. count() .. "    " .. footer end
-  if digits ~= "" then footer = footer .. "    Backspace  Digit"
-  elseif #history > 0 then footer = footer .. "    Backspace   Back" end
-  if #entries > pageSize then footer = footer .. "    [ ]   Page " .. (page + 1) .. "/" .. math.ceil(#entries / pageSize) end
-  gfx.drawstr(footer)
+end
+
+local function text(value, font, tint, x, y, right, align)
+  gfx.setfont(font)
+  color(tint)
+  gfx.x, gfx.y = x, y
+  gfx.drawstr(value, 4 | (align or 0), right, y + rowHeight)
+end
+
+local function chip(x, y, width, tint)
+  color(tint)
+  gfx.rect(x + 2, y, width - 4, 19, true)
+  gfx.rect(x + 1, y + 1, width - 2, 17, true)
+  gfx.rect(x, y + 2, width, 15, true)
+end
+
+local function header(total, right)
+  color(colors.header)
+  gfx.rect(0, 0, gfx.w, headerHeight, true)
+  -- Small waveform beside the current menu path.
+  for i, h in ipairs({6, 12, 18, 8, 12}) do
+    color(i < 4 and colors.key or colors.branch)
+    gfx.rect(9 + i * 4, 17 - h / 2, 2, h, true)
+  end
+  local caption = title
+  if not picker then
+    for _, level in ipairs(history) do
+      caption = caption == "Count" and level.label or caption .. "  ›  " .. level.label
+    end
+  end
+  local limit = right
+  if prefix or digits ~= "" then
+    local value = "×" .. count()
+    gfx.setfont(2)
+    local width = math.ceil(gfx.measurestr(value)) + 16
+    chip(right - width, 8, width, colors.badge)
+    text(value, 2, colors.accent, right - width, 5, right, 1)
+    limit = right - width - 8
+  elseif picker then
+    local results = total .. (total == 1 and " match" or " matches")
+    text(results, 3, colors.muted, 40, 5, right, 2)
+    limit = right - gfx.measurestr(results) - 10
+  end
+  text(caption, 2, colors.label, 42, 5, limit)
+end
+
+local function draw()
+  local choices = visible()
+  local offset = page * pageSize
+  local rows = math.min(pageSize, #choices - offset)
+  fitRows(rows)
+  local divider = numbered and 72 or 40
+  local right = gfx.w - 12
+  color(colors.background)
+  gfx.rect(0, 0, gfx.w, gfx.h, true)
+  header(#choices, right)
+  for i = 1, rows do
+    local entry = choices[offset + i]
+    local y = headerHeight + padding + (i - 1) * rowHeight
+    if i % 2 == 0 then
+      color(colors.stripe)
+      gfx.rect(0, y, gfx.w, rowHeight, true)
+    end
+    if numbered then
+      text(tostring((entry.index + 1) % 10), 2, colors.accent, 4, y, 30, 1)
+      text("/", 3, colors.muted, 30, y, 39, 1)
+    end
+    local center = numbered and 55 or 21
+    chip(center - 12, y + 3, 24, colors.keycap)
+    text(entry.key, 2, colors.key, center - 12, y, center + 12, 1)
+
+    local branch = entry.children or entry.picker
+    local label = (branch and "+ " or "") .. entry.label
+    local status = entry.status or ""
+    if picker == "plugins" then
+      local name, format = label:match("^(.*)  ·  (.+)$")
+      if format then label, status = name, format end
+    end
+    local limit = right
+    if status ~= "" then
+      text(status, 3, picker == "plugins" and colors.muted or colors.accent, divider, y, right, 2)
+      limit = right - gfx.measurestr(status) - 10
+    end
+    text(label, 1, branch and colors.branch or colors.label, divider + 4, y, limit)
+  end
+
+  local bottom = headerHeight + padding * 2 + rows * rowHeight
+  color(colors.rule)
+  gfx.line(0, bottom, gfx.w, bottom)
+  local y = bottom + 4
+  text("Esc", 3, colors.label, 12, y, 44)
+  text("Cancel", 3, colors.muted, 43, y, 98)
+  if digits ~= "" or #history > 0 then
+    text("Backspace", 3, colors.label, 105, y, 184)
+    text(digits ~= "" and "Digit" or "Back", 3, colors.muted, 184, y, 228)
+  end
+  if #choices > pageSize then
+    text("[ ]    " .. (page + 1) .. " / " .. math.ceil(#choices / pageSize), 3, colors.key, 228, y, right, 2)
+  end
   gfx.update()
 end
 
@@ -349,7 +455,9 @@ local function handle(key)
     for _, entry in ipairs(visible()) do
       if char == entry.key then
         if entry.children then
-          history[#history + 1] = {entries = entries, digits = digits, prefix = prefix, operator = operator}
+          history[#history + 1] = {
+            entries = entries, digits = digits, prefix = prefix, operator = operator, label = entry.label,
+          }
           if digits ~= "" then prefix = count() end
           digits, operator = "", entry.operator or operator
           entries, page = entry.children, 0

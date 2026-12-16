@@ -85,8 +85,16 @@
       (target "(" "To time selection start" "rangeStart")
       (target ")" "To time selection end" "rangeEnd")
       (target "t" "Inside time selection" "range")
-      (target op.key "Whole items at cursor" "whole")
     ]
+    ++ (
+      if op.key == "d"
+      then [
+        (motion "d" "Cut current track" "cutTrack")
+        (motion "j" "Cut through track below" "cutDown")
+        (motion "k" "Cut through track above" "cutUp")
+      ]
+      else [(target op.key "Whole items at cursor" "whole")]
+    )
     ++ lib.optionals (op.key == "s") (map (entry: entry // {key = lib.toLower entry.key;})
       (builtins.filter (entry: builtins.elem entry.key ["J" "K"]) motions));
   operatorMenus = map (op: whichKey op.name op.label (operatorEntries op)) operators;
@@ -153,7 +161,6 @@
   goEntries = [
     (picker "q" "Find track" "tracks")
     ((jump "g" "First track / track number" "first") // {count = "absolute";})
-    (jump "G" "Last track" "last")
     (action "l" "Toggle Lane Visibility" 42638)
     (action "t" "Next Project Tab" 40861)
     (action "T" "Previous Project Tab" 40862)
@@ -349,6 +356,7 @@ in {
           P = "_${plugins.commandId}";
           R = "_${record.commandId}";
           G = "_${goTo.commandId}";
+          "Shift+G" = "_RS_last_track";
           Z = "_${view.commandId}";
 
           "%" = 1068;
@@ -459,6 +467,18 @@ in {
       operatorMenus
       ++ countScripts
       ++ [
+        {
+          path = "User/last-track.lua";
+          commandId = "RS_last_track";
+          description = "Go to last track";
+          source = pkgs.writeText "last-track.lua" ''
+            local count = reaper.CountTracks(0)
+            if count == 0 then return end
+            reaper.SetOnlyTrackSelected(reaper.GetTrack(0, count - 1))
+            reaper.Main_OnCommand(40914, 0)
+            reaper.Main_OnCommand(40913, 0)
+          '';
+        }
         {
           path = "User/zoom-center.lua";
           commandId = "RS_zoom_center";

@@ -42,9 +42,39 @@ local function edit(operator, target)
   if operator == "change" then r.SetEditCurPos(target.a, true, false) end
 end
 
+-- dd counts tracks. dj and dk count steps and include both endpoints.
+local function cutTracks(motion, count)
+  local track = r.GetLastTouchedTrack()
+  if not track or not r.IsTrackSelected(track) or track == r.GetMasterTrack(0) then
+    track = r.GetSelectedTrack(0, 0)
+  end
+  if not track then return end
+  local current = r.GetMediaTrackInfo_Value(track, "IP_TRACKNUMBER") - 1
+  local first = motion == "cutUp" and math.max(0, current - count) or current
+  local steps = motion == "cutTrack" and count - 1 or count
+  local last = motion == "cutUp" and current or math.min(current + steps, r.CountTracks(0) - 1)
+  if motion ~= "cutTrack" and first == last then return end
+
+  r.Undo_BeginBlock2(0)
+  r.SetOnlyTrackSelected(track)
+  for i = first, last do r.SetTrackSelected(r.GetTrack(0, i), true) end
+  r.Main_OnCommand(40210, 0) -- Copy tracks before removing them.
+  r.Main_OnCommand(40005, 0)
+  local remaining = r.CountTracks(0)
+  if remaining > 0 then
+    r.SetOnlyTrackSelected(r.GetTrack(0, math.min(first, remaining - 1)))
+    r.Main_OnCommand(40914, 0)
+    r.Main_OnCommand(40913, 0)
+  end
+  r.Undo_EndBlock2(0, "Cut tracks", -1)
+end
+
 local descriptions = {selection = "Select", yank = "Yank", delete = "Delete", change = "Change"}
 return function(operator, entry, count)
   assert(descriptions[operator], "Unknown editing operator")
+  if operator == "delete" and entry.motion:match("^cut") then
+    return cutTracks(entry.motion, count)
+  end
   r.PreventUIRefresh(1)
   local editing = false
   local ok, err = pcall(function()
