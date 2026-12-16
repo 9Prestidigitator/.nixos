@@ -22,6 +22,9 @@
             j = "down";
             k = "up";
             l = "right";
+            e = "C-right";
+            b = "C-left";
+            w = "macro(C-right right)";
             u = "pageup";
             d = "pagedown";
             backspace = "delete";
