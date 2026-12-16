@@ -1,24 +1,117 @@
 {
+  lib,
   pkgs,
   reaperActions,
   ...
-}: {
+}: let
+  trackTemplates = whichKey "track-templates" "Tracks" [
+    (action "t" "New empty track" 40001)
+    (action "r" "Rename last track" 40696)
+    (template "g" "Guitar Template" "rec_guitar.RTrackTemplate")
+    (template "G" "Guitar Template (432 Hz)" "rec_guitar_432.RTrackTemplate")
+  ];
+
+  insertPlugin = whichKey "plugins" "Add Track FX" [
+    (action "p" "Open FX browser" 40271)
+    (plugin "T" "TONE3000" "VST3: TONE3000 (TONE3000)")
+    (plugin "s" "Serum 2" "VST3i: Serum 2 (Xfer Records)")
+    (plugin "S" "Serum 2 FX" "VST3: Serum 2 FX (Xfer Records)")
+    (plugin "i" "JS Inflator" "VST3: JS Inflator (yg331)")
+    (plugin "G" "Global Sampler" "JS: Global Sampler")
+    (cockos "e" "ReaEQ")
+    (cockos "c" "ReaComp")
+    (cockos "g" "ReaGate")
+    (cockos "t" "ReaTune")
+    (cockos "d" "ReaDelay")
+    (cockos "r" "ReaVerbate")
+    (cockos "R" "ReaVerb")
+  ];
+
+  openPlugin = whichKey "open-plugin" "Open Track FX" {openTrackFX = true;};
+
+  goTo = whichKey "go-to" "Go to" [
+    (jump "g" "First track" "first")
+    (jump "G" "Last track" "last")
+    (action "l" "Toggle Lane Visibility" 42638)
+    (action "t" "Next Project Tab" 40861)
+    (action "T" "Previous Project Tab" 40862)
+  ];
+
+  windows = whichKey "windows" "Windows" [
+    (action "r" "Render" "40015")
+    (action "t" "Tap Tempo" "_RSfc9d5d2c7b02b7984564819f689b3bbf279dae50")
+    (action "m" "Metronome settings" 40363)
+    (action "u" "Undo history" 40072)
+    (action "s" "Global Sampler" "_RS5f688cc3f0ccdcb59dbeec10cfae4545059b5f20")
+  ];
+
+  record = whichKey "record" "Record" [
+    (action "r" "Record" 1013)
+    (action "a" "Toggle Arm Track" 9)
+    (action "g" "Normal recording" 40252)
+    (action "t" "Time selection auto-punch" 40076)
+  ];
+
+  view = whichKey "view" "View" [
+    (action "a" "Cycle folder collapsed state" 1042)
+    (action "f" "Cycle track folder state" 1041)
+    (action "s" "H-zoom to item selection" "_SWS_HZOOMITEMS")
+    (action "t" "H-zoom to time selection" "_SWS_TOGZOOMHORIZ_TSEL")
+    (action "z" "Zoom out Project horizontally" 40295)
+    (action "Z" "Zoom out Project vertically" "_SWS_VZOOMFIT")
+  ];
+
+  jump = key: label: target: {inherit key label target;};
+  action = key: label: command: {inherit key label command;};
+  template = key: label: file: {inherit key label file;};
+  plugin = key: label: fx: {inherit key label fx;};
+  cockos = key: label: plugin key label "VST: ${label} (Cockos)";
+
+  whichKey = name: title: entries: {
+    path = "User/which-key-${name}.lua";
+    commandId = "RS_which_key_${lib.replaceStrings ["-"] ["_"] name}";
+    description = "Which-key: ${title}";
+    source = pkgs.writeText "which-key-${name}.lua" ''
+      local title = ${lib.generators.toLua {} title}
+      local entries = ${lib.generators.toLua {} entries}
+      ${builtins.readFile ../_scripts/which-key.lua}
+    '';
+  };
+in {
   programs.reaper.actions = {
     shortcuts = {
       main = {
+        T = "_${trackTemplates.commandId}";
+        P = "_${insertPlugin.commandId}";
+        O = "_${openPlugin.commandId}";
+        W = "_${windows.commandId}";
+        R = "_${record.commandId}";
+        G = "_${goTo.commandId}";
+        Z = "_${view.commandId}";
+
+        "%" = 1068;
+
+        U = 40029;
+        "Ctrl+R" = 40030;
+
+        # Vertical zoom
+        "Ctrl+=" = 40111;
+        "Ctrl+-" = 40112;
+
+        # Project start and end
+        "^" = 40042;
+        "$" = 40043;
+
+        # Move between measure boundaries and tracks
+        H = 41041;
+        L = 41040;
         J = 40285;
         K = 40286;
-        "Shift+J" = 43648;
-        "Shift+K" = 43647;
+        "Alt+J" = 43648;
+        "Alt+K" = 43647;
 
-        # Rename last touched track
-        F2 = 40696;
         # Media item/take properties
         F3 = 41589;
-        # Cycle track folder state
-        "Shift+H" = 1041;
-        # Cycle folder collapsed state
-        "Shift+L" = 1042;
         # Insert MIDI item
         "Ctrl+Shift+I" = 40214;
 
@@ -33,10 +126,6 @@
         # Toggle project notes
         N = "_S&M_SHOWNOTESHELP";
 
-        # Global Sampler
-        "Alt+V" = "_RS5f688cc3f0ccdcb59dbeec10cfae4545059b5f20";
-        # Tap Tempo
-        "$" = "_RSfc9d5d2c7b02b7984564819f689b3bbf279dae50";
         "Alt+Shift+P" = "_REAPACK_BROWSE";
 
         # Global shortcuts
@@ -104,73 +193,18 @@
     ];
 
     scripts = [
+      goTo
+      windows
+      record
+      view
+      trackTemplates
+      insertPlugin
+      openPlugin
       {
         path = "User/random-selected-track-color-gradient.lua";
         commandId = "RS_random_selected_track_color_gradient";
         description = "Set selected tracks to a random color gradient";
-        source = pkgs.writeText "random-selected-track-color-gradient.lua" ''
-          local track_count = reaper.CountSelectedTracks(0)
-          if track_count == 0 then
-            return
-          end
-
-          math.randomseed(math.floor(reaper.time_precise() * 1000000) % 2147483647)
-          math.random()
-          math.random()
-          math.random()
-
-          local function random_between(minimum, maximum)
-            return minimum + math.random() * (maximum - minimum)
-          end
-
-          local function hsv_to_rgb(hue, saturation, value)
-            local sector = math.floor(hue * 6)
-            local fraction = hue * 6 - sector
-            local p = value * (1 - saturation)
-            local q = value * (1 - fraction * saturation)
-            local t = value * (1 - (1 - fraction) * saturation)
-
-            sector = sector % 6
-            if sector == 0 then return value, t, p end
-            if sector == 1 then return q, value, p end
-            if sector == 2 then return p, value, t end
-            if sector == 3 then return p, q, value end
-            if sector == 4 then return t, p, value end
-            return value, p, q
-          end
-
-          local start_hue = math.random()
-          local hue_direction = math.random(0, 1) == 0 and -1 or 1
-          local hue_delta = hue_direction * random_between(0.15, 0.45)
-          local start_saturation = random_between(0.55, 0.85)
-          local end_saturation = random_between(0.55, 0.85)
-          local start_value = random_between(0.75, 1.0)
-          local end_value = random_between(0.75, 1.0)
-
-          reaper.Undo_BeginBlock2(0)
-          reaper.PreventUIRefresh(1)
-
-          for index = 0, track_count - 1 do
-            local position = track_count == 1 and 0 or index / (track_count - 1)
-            local hue = (start_hue + hue_delta * position) % 1
-            local saturation = start_saturation + (end_saturation - start_saturation) * position
-            local value = start_value + (end_value - start_value) * position
-            local red, green, blue = hsv_to_rgb(hue, saturation, value)
-            local native_color = reaper.ColorToNative(
-              math.floor(red * 255 + 0.5),
-              math.floor(green * 255 + 0.5),
-              math.floor(blue * 255 + 0.5)
-            ) + 0x1000000
-
-            local track = reaper.GetSelectedTrack(0, index)
-            reaper.SetMediaTrackInfo_Value(track, "I_CUSTOMCOLOR", native_color)
-          end
-
-          reaper.PreventUIRefresh(-1)
-          reaper.TrackList_AdjustWindows(false)
-          reaper.UpdateArrange()
-          reaper.Undo_EndBlock2(0, "Set selected tracks to a random color gradient", -1)
-        '';
+        source = ../_scripts/random-selected-track-color-gradient.lua;
       }
     ];
   };

@@ -162,7 +162,7 @@
       {
         matches = [
           {
-            app-id = "REAPER";
+            app-id = "^cockos-reaper$";
             title = "^REAPER v[0-9].*";
           }
         ];
@@ -170,39 +170,6 @@
         open-maximized-to-edges = true;
         default-column-width.proportion = 0.6666;
       }
-
-      # {
-      #   matches = [
-      #     {
-      #       app-id = "^REAPER$";
-      #       title = "^Add FX.*";
-      #     }
-      #   ];
-      #   open-floating = true;
-      #   open-focused = true;
-      #   default-floating-position = {
-      #     x = 32;
-      #     y = 32;
-      #     relative-to = "bottom-right";
-      #   };
-      #   default-column-width = {proportion = 0.35;};
-      #   default-window-height = {proportion = 0.5;};
-      # }
-      # {
-      #   matches = [
-      #     {
-      #       app-id = "^REAPER$";
-      #       title = "^Routing.*";
-      #     }
-      #   ];
-      #   open-floating = true;
-      #   open-focused = true;
-      #   default-floating-position = {
-      #     x = 32;
-      #     y = 32;
-      #     relative-to = "bottom-left";
-      #   };
-      # }
 
       {
         matches = [{app-id = "com.bitwig.BitwigStudio";}];
