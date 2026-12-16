@@ -27,9 +27,18 @@
     (cockos "R" "ReaVerb")
   ];
 
-  openPlugin = whichKey "open-plugin" "Open Track FX" {openTrackFX = true;};
+  openPlugin = whichKey "open-plugin" "Toggle Track FX" {picker = "fx";};
+
+  scriptsMenu = whichKey "scripts" "Scripts" [
+    (action "i" "Render selected DIs" "_RS_render_di")
+  ];
 
   goTo = whichKey "go-to" "Go to" [
+    {
+      key = "q";
+      label = "Find track";
+      picker = "tracks";
+    }
     (jump "g" "First track" "first")
     (jump "G" "Last track" "last")
     (action "l" "Toggle Lane Visibility" 42638)
@@ -67,12 +76,18 @@
   plugin = key: label: fx: {inherit key label fx;};
   cockos = key: label: plugin key label "VST: ${label} (Cockos)";
 
+  positionPopup = pkgs.writeShellScript "position-which-key" ''
+    export PATH="${lib.makeBinPath [pkgs.jq]}:$PATH"
+    ${builtins.readFile ../_scripts/position-which-key.sh}
+  '';
+
   whichKey = name: title: entries: {
     path = "User/which-key-${name}.lua";
     commandId = "RS_which_key_${lib.replaceStrings ["-"] ["_"] name}";
     description = "Which-key: ${title}";
     source = pkgs.writeText "which-key-${name}.lua" ''
       local title = ${lib.generators.toLua {} title}
+      local positionPopup = "${positionPopup}"
       local entries = ${lib.generators.toLua {} entries}
       ${builtins.readFile ../_scripts/which-key.lua}
     '';
@@ -81,6 +96,7 @@ in {
   programs.reaper.actions = {
     shortcuts = {
       main = {
+        "/" = "_${scriptsMenu.commandId}";
         T = "_${trackTemplates.commandId}";
         P = "_${insertPlugin.commandId}";
         O = "_${openPlugin.commandId}";
@@ -193,6 +209,13 @@ in {
     ];
 
     scripts = [
+      scriptsMenu
+      {
+        path = "User/render-di.lua";
+        commandId = "RS_render_di";
+        description = "Render selected tracks as dry DIs";
+        source = ../_scripts/render-di.lua;
+      }
       goTo
       windows
       record
