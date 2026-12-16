@@ -1171,11 +1171,11 @@
         "wdl": "wdl"
       },
       "locked": {
-        "lastModified": 1797404874,
-        "narHash": "sha256-pgbNp9WI6ynzthrYdc786Fw85MKE9bxOydBoP1xMoKg=",
+        "lastModified": 1797405233,
+        "narHash": "sha256-dwCshPbcYgp8xcrZDuvjV3UnJjNMWS6ercySVQfkkEo=",
         "owner": "9Prestidigitator",
         "repo": "reaper-flake",
-        "rev": "94291a8a3d76e8d7cfde4f9958053f9e01701db6",
+        "rev": "3ee7a70baca61166cf5018331dac286dfa2d580c",
         "type": "github"
       },
       "original": {
