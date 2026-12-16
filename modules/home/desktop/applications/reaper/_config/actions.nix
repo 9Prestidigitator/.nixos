@@ -105,19 +105,27 @@
     (motion "j" "Extend tracks down" "trackDown")
     (motion "k" "Extend tracks up" "trackUp")
   ];
-  visual = whichKey "visual" "Visual selection" visualEntries;
-  visualEntries =
+  visual = whichKey "visual" "Visual selection" (visualEntries "v");
+  visualLoop = whichKey "visual-loop" "Visual loop" (visualEntries "V");
+  visualEntries = key:
     objectMenus
     ++ timelineMotions
     ++ trackMotions
     ++ [
-      (target "o" "Swap time edge" "swap")
+      (target "o" (
+        if key == "V"
+        then "Swap loop edge"
+        else "Swap time edge"
+      ) "swap")
       (target "O" "Swap track edge" "swapTracks")
       (target "[" "Edit start" "startEdge")
       (target "]" "Edit end" "endEdge")
       {
-        key = "v";
-        label = "Finish selection";
+        inherit key;
+        label =
+          if key == "V"
+          then "Finish loop"
+          else "Finish selection";
         finish = true;
       }
     ]
@@ -152,7 +160,8 @@
     ++ map (op: (submenu op.key op.label (operatorEntries op)) // {operator = op.name;}) operators
     ++ [
       ((submenu "z" "View" viewEntries) // {operator = "view";})
-      ((submenu "v" "Visual selection" visualEntries) // {visual = true;})
+      ((submenu "v" "Visual selection" (visualEntries "v")) // {visual = "range";})
+      ((submenu "V" "Visual loop" (visualEntries "V")) // {visual = "loop";})
       (submenu "t" "Tracks" trackEntries)
       (submenu "g" "Go to" goEntries)
     ]);
@@ -388,6 +397,13 @@
     ${builtins.readFile ../_scripts/operators.lua}
   '';
   whichKey = name: title: entries: let
+    visualMode =
+      {
+        visual = "range";
+        visual-loop = "loop";
+      }.${
+        name
+      } or null;
     isOperator = name == "view" || builtins.any (op: op.name == name) operators;
   in {
     path = "User/which-key-${name}.lua";
@@ -407,12 +423,12 @@
         then builtins.toJSON name
         else "nil"
       }
-      ${lib.optionalString (isOperator || name == "count" || name == "visual") ''
+      ${lib.optionalString (isOperator || name == "count" || visualMode != null) ''
         local operate, beginVisual = dofile("${editor}")
       ''}
       local visual = ${
-        if name == "visual"
-        then "beginVisual()"
+        if visualMode != null
+        then "beginVisual(${builtins.toJSON visualMode})"
         else "nil"
       }
       ${builtins.readFile ../_scripts/which-key.lua}
@@ -438,6 +454,7 @@ in {
           Tab = 1042;
           Z = "_${view.commandId}";
           V = "_${visual.commandId}";
+          "Shift+V" = "_${visualLoop.commandId}";
 
           "%" = 1068;
 
@@ -647,6 +664,7 @@ in {
           source = ../_scripts/group-tracks.lua;
         }
         visual
+        visualLoop
         {
           path = "User/open-project-directory.lua";
           commandId = "RS_open_project_directory";

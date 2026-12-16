@@ -465,7 +465,7 @@ local function handle(key)
         if entry.visual then
           prefix, digits, initialCount = count(), "", nil
           entries, history, page = entry.children, {}, 0
-          title, visual = entry.label, beginVisual()
+          title, visual = entry.label, beginVisual(entry.visual)
           visual.exitAfterMotion = true
           pageSize = math.max(pageSize, #entries)
           setFinishKey()
@@ -489,7 +489,7 @@ local function handle(key)
         end
         gfx.quit()
         if visual and entry.apply then
-          operate(entry.apply, {motion = "range", label = "time selection"}, 1)
+          operate(entry.apply, visual.target, 1)
           return true
         end
         if entry.picker then
