@@ -6,17 +6,6 @@
   };
 in {
   programs.reaper = {
-    packages = with pkgs; [
-      freetype
-      libpng
-      zlib
-      fontconfig
-      libepoxy
-      gtk3
-      cairo
-      glib
-    ];
-
     extensions = {
       reapack = {
         enable = true;
@@ -60,123 +49,53 @@ in {
           }
         ];
 
-        packages = [
-          {
-            repository = "ReaTeam Extensions";
-            category = "API";
-            name = "js_ReaScriptAPI.ext";
-          }
-          {
-            repository = "ReaTeam Extensions";
-            category = "API";
-            name = "reaper_imgui.ext";
-          }
-          {
-            repository = "Suzuki Scripts";
-            category = "lewloiwc's Splitter Suite";
-            name = "lewloiwc's Splitter Suite.jsfx";
-          }
-          {
-            repository = "ReaTeam JSFX";
-            category = "Modulation";
-            name = "snjuk2_LFO.jsfx";
-          }
-          {
-            repository = "Saike Tools";
-            category = "Basics";
-            name = "BandSplitter.jsfx";
-          }
-          {
-            repository = "Sexan_Scripts";
-            category = "FX";
-            name = "Sexan_FX_Browser_ParserV7.lua";
-          }
-          {
-            repository = "Sexan_Scripts";
-            category = "ImGui_Tools";
-            name = "FileManager.lua";
-          }
-          {
-            repository = "MPL Scripts";
-            category = "FX";
-            name = "mpl_Toggle bypass FX with latency (PDC) higher than X samples.lua";
-          }
-          {
-            repository = "X-Raym Scripts";
-            category = "JSFX";
-            name = "X-Raym_Tap tempo.jsfx";
-          }
-          {
-            repository = "X-Raym Scripts";
-            category = "Tempo and Time Signature";
-            name = "X-Raym_Tap tempo.lua";
-          }
-          {
-            repository = "ReaTeam Scripts";
-            category = "MIDI Editor";
-            name = "Lokasenna_MIDI Randomization Tool.lua";
-          }
-          {
-            repository = "Sexan_Scripts";
-            category = "ParanormalFX";
-            name = "Sexan_ParaNormal_FX_Router.lua";
-          }
-          {
-            repository = "Bird-Bird";
-            category = "Global Sampler";
-            name = "BirdBird_Global Sampler.lua";
-          }
-          {
-            repository = "Bird-Bird";
-            category = "FX Inspector";
-            name = "BirdBird_FX Inspector.lua";
-          }
-          {
-            repository = "Bird-Bird";
-            category = "Envelope Palette";
-            name = "BirdBird_Envelope Palette.lua";
-          }
-          {
-            repository = "Bird-Bird";
-            category = "Track Tags";
-            name = "BirdBird_Track Tags.lua";
-          }
-          {
-            repository = "Bird-Bird";
-            category = "FX Mangler";
-            name = "BirdBird_FX Mangler.lua";
-          }
-          {
-            repository = "Bird-Bird";
-            category = "Item Modifiers";
-            name = "BirdBird_Item Modifiers.lua";
-          }
-          {
-            repository = "Bird-Bird";
-            category = "Functional Console";
-            name = "BirdBird_Functional Console.lua";
-          }
-          {
-            repository = "Helgobox";
-            category = "Extensions";
-            name = "ReaLearn-x64";
-          }
-          {
-            repository = "Reaticulate";
-            category = "MIDI Articulations";
-            name = "Reaticulate: an articulation management system for REAPER";
-          }
-          {
-            repository = "Hackey-Trackey";
-            category = "Tracker";
-            name = "tracker.lua";
-          }
-          {
-            repository = "Hackey-Machines";
-            category = "MachineView";
-            name = "MachineView_exec.lua";
-          }
-        ];
+        packagesByRepository = {
+          "Bird-Bird" = {
+            "Envelope Palette" = ["BirdBird_Envelope Palette.lua"];
+            "FX Inspector" = ["BirdBird_FX Inspector.lua"];
+            "FX Mangler" = ["BirdBird_FX Mangler.lua"];
+            "Functional Console" = ["BirdBird_Functional Console.lua"];
+            "Global Sampler" = ["BirdBird_Global Sampler.lua"];
+            "Item Modifiers" = ["BirdBird_Item Modifiers.lua"];
+            "Track Tags" = ["BirdBird_Track Tags.lua"];
+          };
+
+          "Hackey-Machines".MachineView = ["MachineView_exec.lua"];
+          "Hackey-Trackey".Tracker = ["tracker.lua"];
+
+          Helgobox.Extensions = ["ReaLearn-x64"];
+
+          "MPL Scripts".FX = [
+            "mpl_Toggle bypass FX with latency (PDC) higher than X samples.lua"
+          ];
+
+          "ReaTeam JSFX".Modulation = ["snjuk2_LFO.jsfx"];
+
+          "ReaTeam Scripts"."MIDI Editor" = [
+            "Lokasenna_MIDI Randomization Tool.lua"
+          ];
+
+          Reaticulate."MIDI Articulations" = [
+            "Reaticulate: an articulation management system for REAPER"
+          ];
+
+          "Saike Tools".Basics = ["BandSplitter.jsfx"];
+
+          Sexan_Scripts = {
+            FX = ["Sexan_FX_Browser_ParserV7.lua"];
+            ImGui_Tools = ["FileManager.lua"];
+            ParanormalFX = ["Sexan_ParaNormal_FX_Router.lua"];
+          };
+
+          "Suzuki Scripts"."lewloiwc's Splitter Suite" = [
+            "lewloiwc's Splitter Suite.jsfx"
+          ];
+
+          "X-Raym Scripts" = {
+            JSFX = ["X-Raym_Tap tempo.jsfx"];
+            "Tempo and Time Signature" = ["X-Raym_Tap tempo.lua"];
+          };
+        };
 
         promptToUninstallObsoletePackages = true;
         synchronizeOnActivation = true;
@@ -203,6 +122,10 @@ in {
           "#BAC2DE" # subtext1
         ];
       };
+
+      reaimgui.enable = true;
+
+      jsReaScriptAPI.enable = true;
     };
 
     # Ugggh yet another config file to manage...
