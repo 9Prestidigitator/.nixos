@@ -70,8 +70,8 @@ local function itemObject(target, clips, cursor, count, grouped)
   end
 end
 
-local function resolve(entry, count)
-  local cursor, motion = r.GetCursorPosition(), entry.motion
+local function resolve(entry, count, position)
+  local cursor, motion = position or r.GetCursorPosition(), entry.motion
   local tracks = snapshot(entry)
   local target = {items = {}, around = entry.around, whole = true}
   local item = motion == "item" or motion == "group"

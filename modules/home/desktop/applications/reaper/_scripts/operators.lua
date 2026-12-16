@@ -70,7 +70,7 @@ local function cutTracks(motion, count)
 end
 
 local descriptions = {selection = "Select", yank = "Yank", delete = "Delete", change = "Change"}
-return function(operator, entry, count)
+local function operate(operator, entry, count)
   assert(descriptions[operator], "Unknown editing operator")
   if operator == "delete" and entry.motion:match("^cut") then
     return cutTracks(entry.motion, count)
@@ -90,3 +90,79 @@ return function(operator, entry, count)
   r.UpdateArrange()
   if not ok then r.ShowMessageBox(err, "REAPER editing", 0) end
 end
+
+-- The track and timeline anchors are independent. Crossing either one reverses
+-- the selection direction without resetting the other axis.
+local function beginVisual()
+  local a, b = r.GetSet_LoopTimeRange(false, false, 0, 0, false)
+  local cursor = r.GetCursorPosition()
+  local anchor, edge = cursor, cursor
+  if b > a then
+    if math.abs(cursor - a) < epsilon then anchor, edge = b, a
+    else anchor, edge = a, b end
+  end
+
+  local trackAnchor, trackEdge
+  local function extendTracks(delta)
+    local total = r.CountTracks(0)
+    if total == 0 then return end
+    if not trackAnchor then
+      local n = r.CountSelectedTracks(0)
+      local first = n > 0 and r.GetSelectedTrack(0, 0) or r.GetTrack(0, 0)
+      local last = n > 0 and r.GetSelectedTrack(0, n - 1) or first
+      local up = delta < 0
+      trackAnchor = r.GetMediaTrackInfo_Value(up and last or first, "IP_TRACKNUMBER") - 1
+      trackEdge = r.GetMediaTrackInfo_Value(up and first or last, "IP_TRACKNUMBER") - 1
+    end
+    trackEdge = math.max(0, math.min(total - 1, trackEdge + delta))
+    r.PreventUIRefresh(1)
+    r.SetOnlyTrackSelected(r.GetTrack(0, trackEdge))
+    r.Main_OnCommand(40914, 0) -- Make the moving edge the last touched track.
+    r.Main_OnCommand(40913, 0)
+    for i = math.min(trackAnchor, trackEdge), math.max(trackAnchor, trackEdge) do
+      r.SetTrackSelected(r.GetTrack(0, i), true)
+    end
+    r.PreventUIRefresh(-1)
+    r.UpdateArrange()
+  end
+
+  local visual = {project = r.EnumProjects(-1)}
+  function visual.side()
+    if edge == anchor then return "Anchor" end
+    return edge < anchor and "Start" or "End"
+  end
+
+  function visual.move(entry, count, object)
+    local motion = entry.motion
+    if motion == "trackDown" then return extendTracks(count) end
+    if motion == "trackUp" then return extendTracks(-count) end
+    if motion == "swap" or motion == "startEdge" or motion == "endEdge" then
+      if motion == "swap" or (motion == "startEdge" and edge > anchor)
+          or (motion == "endEdge" and edge < anchor) then
+        anchor, edge = edge, anchor
+      end
+    elseif object then
+      -- Musical units can define a time selection even on an empty track.
+      if not entry.around and (motion == "grid" or motion == "beat" or motion == "measure" or motion == "region") then
+        local left, right = boundaries({}, motion, edge, count)
+        if not right then return end
+        anchor, edge = left, right
+      else
+        local target = resolve(entry, count, edge)
+        if not target then return end
+        anchor, edge = target.a, target.b
+      end
+    else
+      local _, destination = boundaries(steps[motion] and {} or snapshot(entry), motion, edge, count)
+      if not destination then return end
+      edge = destination
+    end
+    if math.abs(edge - anchor) < epsilon then edge = anchor end
+    timeSelection(math.min(anchor, edge), math.max(anchor, edge))
+    r.SetEditCurPos(edge, true, false)
+    r.UpdateArrange()
+  end
+  return visual
+end
+
+return operate, beginVisual
