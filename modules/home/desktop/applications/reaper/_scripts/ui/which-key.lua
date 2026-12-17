@@ -320,6 +320,31 @@ local function fitRows(rows)
   end
 end
 
+-- Keep the focused Scripts window alive across //, including queued keystrokes.
+local scriptsMenu
+local function switchOverview()
+  if not window or not r.JS_Window_IsWindow(window) then return false end
+  local ok, x, y, right, bottom = r.JS_Window_GetRect(window)
+  if not ok then return false end
+  local width
+  if scriptsMenu then
+    title, entries, pageSize = scriptsMenu.title, scriptsMenu.entries, scriptsMenu.pageSize
+    scriptsMenu, shortcutKey, columns, width = nil, nil, 1, 316
+  else
+    scriptsMenu = {title = title, entries = entries, pageSize = pageSize}
+    entries, shortcutKey = loadOverview()
+    title, columns, pageSize = "All shortcuts", 3, #entries
+    width = columns * 320
+  end
+  local rows = math.ceil(menuRows(entries) / columns)
+  width = width + math.abs(right - x) - gfx.w
+  local h = height(rows) + math.abs(bottom - y) - gfx.h
+  r.JS_Window_Resize(window, width, h)
+  lastRows = rows
+  r.JS_Window_SetTitle(window, "REAPER which-key - " .. title)
+  return true
+end
+
 local function text(value, font, tint, x, y, right, align)
   gfx.setfont(font)
   color(tint)
@@ -450,6 +475,7 @@ local function overview(key)
       return true
     end
     if entry.key == chord then
+      if scriptsMenu and chord == "/" and switchOverview() then return end
       closeMenu()
       execute(entry)
       return true
@@ -555,6 +581,13 @@ local function handle(key)
           if #history > 0 then entries, history = history[1].entries, {} end
           digits, prefix, page = "", nil, 0
           return
+        end
+        if entry.command == "_RS_which_key_global" and loadOverview then
+          if switchOverview() then return end
+          -- Without window resizing, let the old window finish closing first.
+          closeMenu()
+          r.defer(function() execute(entry) end)
+          return true
         end
         closeMenu()
         if visual and entry.apply then

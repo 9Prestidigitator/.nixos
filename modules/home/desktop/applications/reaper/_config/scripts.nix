@@ -120,6 +120,18 @@ in {
       '';
     }
     {
+      path = "User/toggle-track-numbers.lua";
+      commandId = "RS_toggle_track_numbers";
+      description = "Toggle relative track numbers";
+      source = pkgs.writeText "toggle-track-numbers.lua" ''
+        local r = reaper
+        local _, _, section, command = r.get_action_context()
+        local enabled = r.GetToggleCommandStateEx(section, command) == 1
+        r.SetToggleCommandState(section, command, enabled and 0 or 1)
+        r.RefreshToolbar2(section, command)
+      '';
+    }
+    {
       path = "User/zoom-center.lua";
       commandId = "RS_zoom_center";
       description = "Toggle zoom center between mouse and edit/play cursor";
@@ -155,6 +167,16 @@ in {
       commandId = "RS_group_tracks";
       description = "Group selected tracks under a compact, height-locked parent";
       source = ../_scripts/tracks/group-tracks.lua;
+    }
+    {
+      path = "User/open-track-fx.lua";
+      commandId = "RS_open_track_fx";
+      description = "Open FX chain on active track";
+      source = pkgs.writeText "open-track-fx.lua" ''
+        ${trackPrelude}
+        local track = activeTrack()
+        if track then r.TrackFX_Show(track, 0, 1) end
+      '';
     }
     {
       path = "User/open-project-directory.lua";

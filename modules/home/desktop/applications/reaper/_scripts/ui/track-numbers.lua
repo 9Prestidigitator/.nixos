@@ -1,5 +1,12 @@
 -- WALTER exposes the index rectangle, but not a way to change its text.
 -- Draw over the Reapertips number strip without changing track names or colors.
+-- Use the action state as the single switch for the overlay and toolbar.
+local numberAction = r.NamedCommandLookup("_RS_toggle_track_numbers")
+if numberAction > 0 then
+  r.SetToggleCommandState(0, numberAction, 1)
+  r.RefreshToolbar2(0, numberAction)
+end
+
 local tcp, font, gdi
 local osName = r.GetOS()
 local numberFont = (osName:match("OSX") or osName:match("macOS")) and "Menlo" or "DejaVu Sans Mono"
@@ -70,6 +77,10 @@ local function drawTrackNumbers()
   local now = r.time_precise()
   if nextCheck and now < nextCheck then return end
   nextCheck = now + 0.05
+  if numberAction > 0 and r.GetToggleCommandStateEx(0, numberAction) == 0 then
+    if next(badges) then clearNumbers() end
+    return
+  end
   local tab, version = r.EnumProjects(-1), r.GetProjectStateChangeCount(0)
   local skin = r.GetLastColorThemeFile()
   local count = r.CountTracks(0)

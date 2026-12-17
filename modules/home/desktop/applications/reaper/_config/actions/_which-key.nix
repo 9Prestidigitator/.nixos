@@ -4,6 +4,7 @@
   config,
   bindings,
   navigation,
+  globalEntries,
 }: let
   inherit (bindings) sortBindings;
   inherit (navigation) trackNavigation gridSteps;
@@ -54,6 +55,11 @@
         then ''dofile("${../../_scripts/ui/shortcut-key.lua}")''
         else "nil"
       }
+      ${lib.optionalString (name == "scripts") ''
+        local function loadOverview()
+          return ${lib.generators.toLua {} (sortBindings globalEntries)}, dofile("${../../_scripts/ui/shortcut-key.lua}")
+        end
+      ''}
       local initialCount = ${
         if name == "count"
         then "..."
