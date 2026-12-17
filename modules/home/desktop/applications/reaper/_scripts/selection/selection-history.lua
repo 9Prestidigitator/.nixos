@@ -22,17 +22,29 @@ local function itemGUID(item)
   return id
 end
 
-local function itemSelection(last)
-  local count = r.CountSelectedMediaItems(0)
+local function itemSelection(last, count, revision)
   if count == 0 then return end
-  local revision = r.GetProjectStateChangeCount(0)
-  if last and last.value.revision == revision and #last.value.ids == count then
-    return last.value
+  -- A project edit often leaves the selection intact. Compare handles before
+  -- allocating thousands of GUID strings. Never dereference cached handles.
+  local previous = last and last.value
+  if previous and #previous.items == count then
+    if previous.revision == revision then return previous end
+    local same = true
+    for i = 1, count do
+      if previous.items[i] ~= r.GetSelectedMediaItem(0, i - 1) then same = false; break end
+    end
+    if same then
+      previous.revision = revision
+      return previous
+    end
   end
-  local ids = {}
-  for i = 1, count do ids[i] = itemGUID(r.GetSelectedMediaItem(0, i - 1)) end
+  local items, ids = {}, {}
+  for i = 1, count do
+    items[i] = r.GetSelectedMediaItem(0, i - 1)
+    ids[i] = itemGUID(items[i])
+  end
   table.sort(ids)
-  return {key = table.concat(ids), ids = ids, revision = revision}
+  return {key = table.concat(ids), ids = ids, items = items, revision = revision}
 end
 
 local function restoreItems(saved)
@@ -90,7 +102,8 @@ local function restoreTracks(saved)
   r.UpdateArrange()
 end
 
-local function watchSelections()
+local nextHistory, restoreKey = 0
+local function watchSelections(now, inactive)
   local project = r.EnumProjects(-1)
   if not project then return end
   if project ~= currentProject then
@@ -98,23 +111,34 @@ local function watchSelections()
       if not r.ValidatePtr(tab, "ReaProject*") then histories[tab] = nil end
     end
     currentProject = project
+    restoreKey = "restore:" .. tostring(project)
+    nextHistory = 0
     histories[project] = histories[project] or {}
+  end
+  local request = r.GetExtState("which-key", restoreKey)
+  local history = histories[project]
+  local revision = r.GetProjectStateChangeCount(0)
+  local count = r.CountSelectedMediaItems(0)
+  -- Catch quick selection changes without rescanning a large selection on
+  -- every edit. Explicit recall always runs on the next update.
+  if request == "" and now < nextHistory and history.inactive == inactive then
+    if inactive or (count == history.count and (revision == history.revision or count > 128)) then return end
   end
   -- A drag or visual-mode command should count as one selection.
   if r.HasExtState("which-key", "visual") or (r.JS_Mouse_GetState and r.JS_Mouse_GetState(3) ~= 0) then return end
 
-  local history = histories[project]
-  local key = "restore:" .. tostring(project)
-  local request = r.GetExtState("which-key", key)
+  history.inactive, history.revision, history.count = inactive, revision, count
+  nextHistory = now + (inactive and 0.5 or 0.1)
   local time, loop = rangeSelection(false, history.time), rangeSelection(true, history.loop)
   remember(history, "time", time)
   remember(history, "loop", loop)
-  local items = itemSelection(history.items)
+  local items = itemSelection(history.items, count, revision)
   remember(history, "items", items)
   local tracks = trackSelection(history.tracks)
   remember(history, "tracks", tracks)
   if request == "" then return end
-  r.DeleteExtState("which-key", key, false)
+  r.DeleteExtState("which-key", restoreKey, false)
+  nextHistory = 0
   local last = history[request]
   if not last then return end
   local current = ({time = time, loop = loop, items = items, tracks = tracks})[request]

@@ -12,6 +12,7 @@ local osName = r.GetOS()
 local numberFont = (osName:match("OSX") or osName:match("macOS")) and "Menlo" or "DejaVu Sans Mono"
 local badges, rows = {}, {}
 local project, revision, theme, nextCheck, rowCount
+local rowIndex = {}
 local function removeBadge(track)
   local bitmap = badges[track].bitmap
   if tcp and r.JS_Window_IsWindow(tcp) then r.JS_Composite_Unlink(tcp, bitmap, true) end
@@ -72,9 +73,8 @@ local function drawBadge(track, x, y, width, label, current)
   badges[track] = {bitmap = bitmap, label = label, current = current, x = x, y = y, width = width}
 end
 
-local function drawTrackNumbers()
+local function drawTrackNumbers(now)
   if not r.JS_Composite then return end
-  local now = r.time_precise()
   if nextCheck and now < nextCheck then return end
   nextCheck = now + 0.05
   if numberAction > 0 and r.GetToggleCommandStateEx(0, numberAction) == 0 then
@@ -87,16 +87,25 @@ local function drawTrackNumbers()
   if project ~= tab or revision ~= version or theme ~= skin or count ~= rowCount then
     rowCount = count
     project, revision, theme = tab, version, skin
-    rows = {}
+    -- Only update changed rows. Edits that leave the visible order intact
+    -- can reuse both the row list and the cursor lookup.
+    local n, changed = 0, false
     for i = 0, count - 1 do
       local track = r.GetTrack(0, i)
-      if visibleTrack(track) then rows[#rows + 1] = track end
+      if visibleTrack(track) then
+        n = n + 1
+        if rows[n] ~= track then rows[n], changed = track, true end
+      end
+    end
+    if changed or n ~= #rows then
+      for i = #rows, n + 1, -1 do rows[i] = nil end
+      rowIndex = {}
+      for i, track in ipairs(rows) do rowIndex[track] = i end
     end
   end
   local current = activeTrack()
   if not current or not skin:find("Reapertips", 1, true) then return clearNumbers() end
-  local cursor
-  for i, track in ipairs(rows) do if track == current then cursor = i; break end end
+  local cursor = rowIndex[current]
   if not cursor then return clearNumbers() end
   if not tcp or not r.JS_Window_IsWindow(tcp) then
     clearNumbers()
