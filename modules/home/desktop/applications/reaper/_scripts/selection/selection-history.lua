@@ -17,6 +17,39 @@ local function rangeSelection(loop, last)
   return {key = string.pack("dd", a, b), a = a, b = b}
 end
 
+local function itemGUID(item)
+  local _, id = r.GetSetMediaItemInfo_String(item, "GUID", "", false)
+  return id
+end
+
+local function itemSelection(last)
+  local count = r.CountSelectedMediaItems(0)
+  if count == 0 then return end
+  local revision = r.GetProjectStateChangeCount(0)
+  if last and last.value.revision == revision and #last.value.ids == count then
+    return last.value
+  end
+  local ids = {}
+  for i = 1, count do ids[i] = itemGUID(r.GetSelectedMediaItem(0, i - 1)) end
+  table.sort(ids)
+  return {key = table.concat(ids), ids = ids, revision = revision}
+end
+
+local function restoreItems(saved)
+  local wanted, items = {}, {}
+  for _, id in ipairs(saved.ids) do wanted[id] = true end
+  for i = 0, r.CountMediaItems(0) - 1 do
+    local item = r.GetMediaItem(0, i)
+    if wanted[itemGUID(item)] and visibleTrack(r.GetMediaItemTrack(item)) then
+      items[#items + 1] = item
+    end
+  end
+  if #items == 0 then return end
+  r.SelectAllMediaItems(0, false)
+  for _, item in ipairs(items) do r.SetMediaItemSelected(item, true) end
+  r.UpdateArrange()
+end
+
 local function trackSelection(last)
   local count = r.CountSelectedTracks(0)
   if count < 2 then return end
@@ -76,16 +109,19 @@ local function watchSelections()
   local time, loop = rangeSelection(false, history.time), rangeSelection(true, history.loop)
   remember(history, "time", time)
   remember(history, "loop", loop)
+  local items = itemSelection(history.items)
+  remember(history, "items", items)
   local tracks = trackSelection(history.tracks)
   remember(history, "tracks", tracks)
   if request == "" then return end
   r.DeleteExtState("which-key", key, false)
   local last = history[request]
   if not last then return end
-  local current = ({time = time, loop = loop, tracks = tracks})[request]
+  local current = ({time = time, loop = loop, items = items, tracks = tracks})[request]
   local saved = last.value
   if current then saved = last.previous end
   if not saved then return end
+  if request == "items" then return restoreItems(saved) end
   if request == "tracks" then return restoreTracks(saved) end
 
   -- Preserve the other range even if linking was manually enabled.
