@@ -221,21 +221,28 @@
     ])
     (action "e" "Open project directory" "_RS_open_project_directory")
     (action "i" "Render selected DIs" "_RS_render_di")
-    (action "l" "Export Logic project" "_RS_export_logic")
     (action "s" "Separate item into stems" "_RS_separate_stems")
     (action "v" "Toggle mouse-centered zoom" "_RS_zoom_center")
     (submenu "w" "Windows" windows)
+    (submenu "x" "Export" [
+      (action "b" "Export and open in Bitwig" "_RS_export_bitwig")
+      (action "d" "Export DAWproject" "_RS_export_dawproject")
+      (action "l" "Export Logic project" "_RS_export_logic")
+    ])
   ];
 
   goTo = whichKey "go-to" "Go to" goEntries;
   goEntries = [
     (repeatable (action "e" "Previous item end" "_${previousEnd.commandId}"))
     ((jump "g" "First track / track number" "first") // {count = "absolute";})
+    (recall "l" "Restore loop selection" "loop")
     (action "n" "New Project Tab" 40859)
     (action "p" "Preferences" 40016)
     (picker "q" "Find track" "tracks")
     (action "t" "Next Project Tab" 40861)
     (action "T" "Previous Project Tab" 40862)
+    (recall "v" "Restore time selection" "time")
+    (recall "V" "Restore track selection" "tracks")
   ];
 
   windows = [
@@ -287,6 +294,7 @@
       (action "B" "Toggle continuous scrolling" 41817)
     ];
 
+  recall = key: label: restore: {inherit key label restore;};
   jump = key: label: target: {inherit key label target;};
   picker = key: label: kind: {
     inherit key label;
@@ -408,6 +416,20 @@
     extension = "tar.gz";
     hash = "sha256-QyifvGZC6ZamKkiFwBRlW+i1kCaLtsZEyG1bcZDXfM0=";
   };
+  projectConverter = import ../_scripts/project-converter.nix {inherit pkgs;};
+  exportProject = mode: {
+    path = "User/export-${mode}.lua";
+    commandId = "RS_export_${mode}";
+    description =
+      if mode == "bitwig"
+      then "Export and open in Bitwig"
+      else "Export DAWproject";
+    source = pkgs.writeText "export-${mode}.lua" ''
+      local mode = "${mode}"
+      local writer = "${projectConverter}"
+      ${builtins.readFile ../_scripts/export-dawproject.lua}
+    '';
+  };
   exportLogic = pkgs.writeShellScript "export-logic" ''
     export PYTHONPATH=${logicWriter}
     exec ${lib.getExe pkgs.python3} -sB ${../_scripts/export-logic.py} "$@"
@@ -460,6 +482,8 @@
   trackCursor = pkgs.writeText "track-cursor.lua" ''
     local r = reaper
     ${trackNavigation}
+    ${builtins.readFile ../_scripts/selection-history.lua}
+    ${builtins.readFile ../_scripts/track-numbers.lua}
     ${builtins.readFile ../_scripts/track-cursor.lua}
   '';
   editor = pkgs.writeText "reaper-operators.lua" ''
@@ -528,6 +552,7 @@ in {
           P = "_${plugins.commandId}";
           R = "_${record.commandId}";
           G = "_${goTo.commandId}";
+          "Shift+S" = "_RS_select_track_items";
           "Shift+G" = "_RS_last_track";
           Escape = "_RS_clear_selection";
           "Ctrl+Escape" = "_RS_reset_selection";
@@ -666,6 +691,28 @@ in {
       operatorMenus
       ++ countScripts
       ++ [
+        {
+          path = "User/select-track-items.lua";
+          commandId = "RS_select_track_items";
+          description = "Select all items on selected visible tracks";
+          source = pkgs.writeText "select-track-items.lua" ''
+            local r = reaper
+            ${trackNavigation}
+            if not activeTrack() then return end
+            r.Undo_BeginBlock2(0)
+            r.SelectAllMediaItems(0, false)
+            for i = 0, r.CountSelectedTracks(0) - 1 do
+              local track = r.GetSelectedTrack(0, i)
+              if visibleTrack(track) then
+                for j = 0, r.CountTrackMediaItems(track) - 1 do
+                  r.SetMediaItemSelected(r.GetTrackMediaItem(track, j), true)
+                end
+              end
+            end
+            r.UpdateArrange()
+            r.Undo_EndBlock2(0, "Select track items", 4)
+          '';
+        }
         {
           path = "User/clear-loop.lua";
           commandId = "RS_clear_loop";
@@ -842,6 +889,8 @@ in {
             ${builtins.readFile ../_scripts/separate-stems.lua}
           '';
         }
+        (exportProject "bitwig")
+        (exportProject "dawproject")
         {
           path = "User/export-logic.lua";
           commandId = "RS_export_logic";
