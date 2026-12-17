@@ -218,7 +218,11 @@ local function execute(entry)
   if entry.command then
     local id = tonumber(entry.command) or reaper.NamedCommandLookup(entry.command)
     if id > 0 then
-      reaper.Main_OnCommand(id, 0)
+      if midiEditor then
+        if r.MIDIEditor_GetActive() == midiEditor then r.MIDIEditor_OnCommand(midiEditor, id) end
+      else
+        r.Main_OnCommand(id, 0)
+      end
     else
       reaper.ShowMessageBox("Action not found: " .. entry.label, title, 0)
     end
@@ -402,9 +406,17 @@ local function draw()
   gfx.update()
 end
 
+local midiFocus = midiEditor and r.JS_Window_GetFocus and r.JS_Window_GetFocus()
+local function closeMenu()
+  gfx.quit()
+  if midiFocus and r.JS_Window_IsWindow(midiFocus) and r.MIDIEditor_GetActive() == midiEditor then
+    r.JS_Window_SetFocus(midiFocus)
+  end
+end
+
 local function handle(key)
   if key == -1 or key == 27 or (visual and (key == 13 or key == finishKey)) then
-    gfx.quit()
+    closeMenu()
     return true
   end
   -- gfx reports Ctrl+h as Backspace and Alt+letters as 256 + uppercase ASCII.
@@ -418,7 +430,7 @@ local function handle(key)
   end
   if not chord and key == 8 and not picker and digits ~= "" then
     digits = digits:sub(1, -2)
-    if initialCount and not prefix and digits == "" then gfx.quit(); return true end
+    if initialCount and not prefix and digits == "" then closeMenu(); return true end
     return
   end
   if not chord and key == 8 and #history > 0 then
@@ -438,7 +450,7 @@ local function handle(key)
     if (digits ~= "" or char ~= "0") and #counted(entries) > 0 then
       local nextCount = tonumber(digits .. char) * (prefix or 1)
       if nextCount > 99999 then
-        gfx.quit()
+        closeMenu()
         r.ShowMessageBox("Maximum count is 99999.", title, 0)
         return true
       end
@@ -458,7 +470,7 @@ local function handle(key)
       end
     end
     if #matches == 1 then
-      gfx.quit()
+      closeMenu()
       local item = matches[1]
       if item.file or item.fx then
         item.count = pickerCount
@@ -495,12 +507,12 @@ local function handle(key)
         end
         if visual and entry.motion then
           visual.move(entry, count(), #history > 0, prefix ~= nil or digits ~= "")
-          if visual.exitAfterMotion then gfx.quit(); return true end
+          if visual.exitAfterMotion then closeMenu(); return true end
           if #history > 0 then entries, history = history[1].entries, {} end
           digits, prefix, page = "", nil, 0
           return
         end
-        gfx.quit()
+        closeMenu()
         if visual and entry.apply then
           operate(entry.apply, visual.target, 1)
           return true

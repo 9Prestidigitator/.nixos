@@ -33,13 +33,7 @@ end
 local function snapshot(entry, tracks)
   local result = {}
   for _, track in ipairs(tracks or objectTracks(entry)) do
-    local clips = {}
-    for i = 0, r.CountTrackMediaItems(track) - 1 do
-      local item = r.GetTrackMediaItem(track, i)
-      local a = r.GetMediaItemInfo_Value(item, "D_POSITION")
-      clips[#clips + 1] = {item = item, a = a, b = a + r.GetMediaItemInfo_Value(item, "D_LENGTH")}
-    end
-    result[#result + 1] = clips
+    result[#result + 1] = trackClips(track)
   end
   return result
 end
@@ -54,16 +48,7 @@ local function include(target, clip)
 end
 
 local function itemObject(target, clips, cursor, count, grouped)
-  -- Group on each track independently. An overlap extends a run just like a shared edge.
-  local groups = {}
-  for i, clip in ipairs(clips) do
-    local group = groups[#groups]
-    if not grouped or not group or clip.a > group.b + epsilon then
-      group = {a = clip.a, b = clip.b, first = i}
-      groups[#groups + 1] = group
-    end
-    group.b, group.last = math.max(group.b, clip.b), i
-  end
+  local groups = itemGroups(clips, grouped)
   for i = #groups, 1, -1 do
     local group = groups[i]
     if group.a <= cursor + epsilon and cursor < group.b - epsilon then

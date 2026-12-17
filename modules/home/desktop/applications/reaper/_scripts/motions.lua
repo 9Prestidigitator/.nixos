@@ -1,34 +1,5 @@
 local timelineUnit = {grid = true, beat = true, measure = true, region = true, range = true, loop = true}
 
--- Find the nth distinct edge, including coincident edges on multiple tracks only once.
-local function itemEdge(tracks, motion, cursor, count)
-  local edges = {}
-  for _, track in ipairs(tracks) do
-    local finish
-    for _, clip in ipairs(track) do
-      if motion ~= "nextGroup" or not finish or clip.a > finish + epsilon then
-        local edge = (motion == "ending" or motion == "last") and clip.b or clip.a
-        edges[#edges + 1] = edge
-      end
-      finish = math.max(finish or clip.b, clip.b)
-    end
-  end
-  table.sort(edges)
-  if motion == "first" then return edges[1] end
-  if motion == "last" then return edges[#edges] end
-  local backwards = motion == "previous"
-  local target
-  for i = 1, #edges do
-    local edge = edges[backwards and #edges + 1 - i or i]
-    local origin = target or cursor
-    if (backwards and edge < origin - epsilon) or (not backwards and edge > origin + epsilon) then
-      target, count = edge, count - 1
-      if count == 0 then break end
-    end
-  end
-  return target
-end
-
 local steps = {fineLeft = true, fineRight = true, left = true, right = true, prevMeasure = 40840, nextMeasure = 40839}
 local function boundaries(tracks, motion, cursor, count)
   if steps[motion] == true then

@@ -32,7 +32,9 @@
   repeatable = entry: entry // {count = "repeat";};
   motions = map repeatable [
     (action "b" "Previous item" "_${previousItem.commandId}")
+    (action "B" "Previous group start" "_${previousGroup.commandId}")
     (action "e" "Item end" "_${itemEnd.commandId}")
+    (action "E" "Group end" "_${endingGroup.commandId}")
     (action "h" "Grid left" "_${gridLeft.commandId}")
     (action "H" "Back one measure" 40840)
     (action "j" "Next track" "_${nextTrack.commandId}")
@@ -42,6 +44,7 @@
     (action "l" "Grid right" "_${gridRight.commandId}")
     (action "L" "Forward one measure" 40839)
     (action "w" "Next item" "_${nextItem.commandId}")
+    (action "W" "Next group start" "_${nextGroup.commandId}")
   ];
   shortcut = key:
     if key == lib.toUpper key
@@ -95,7 +98,9 @@
     (motion "C-h" "Back half a grid division" "fineLeft")
     (motion "C-l" "Forward half a grid division" "fineRight")
     (motion "b" "To previous item start" "previous")
+    (motion "B" "To previous group start" "previousGroup")
     (motion "e" "To item end" "ending")
+    (motion "E" "To group end" "endingGroup")
     (motion "h" "To previous grid line" "left")
     (motion "H" "Back one measure" "prevMeasure")
     (motion "l" "To next grid line" "right")
@@ -214,6 +219,62 @@
     (action "s" "Split at playhead" 40012)
   ];
 
+  # MIDI editor actions use section 32060, even when their IDs overlap main actions.
+  midiMenu = name: title: entries:
+    (whichKey "midi-${name}" title entries)
+    // {
+      section = reaperActions.sections.midiEditor;
+      commandId = "RS7d3c_which_key_${name}";
+    };
+  midiMenus = {
+    G = midiMenu "grid" "MIDI grid" [
+      (action "d" "Dotted" 41005)
+      (repeatable (action "h" "Halve grid size" 40212))
+      (repeatable (action "l" "Double grid size" 40210))
+      (action "n" "Toggle snap" 1014)
+      (action "s" "Straight" 41003)
+      (action "t" "Triplet" 41004)
+      (action "w" "Swing" 41006)
+    ];
+    I = midiMenu "edit" "Edit MIDI notes" [
+      (action "d" "Duplicate events" 40882)
+      (action "h" "Humanize notes" 40457)
+      (action "j" "Join notes" 40456)
+      (action "l" "Legato" 40405)
+      (action "m" "Toggle mute" 40055)
+      (action "p" "Event properties" 40004)
+      (action "s" "Split notes" 40046)
+      (action "S" "Split notes on grid" 40641)
+    ];
+    M = midiMenu "move" "Move MIDI notes" (map repeatable [
+      (action "h" "Left one grid unit" 40183)
+      (action "H" "Shorten by one grid unit" 40447)
+      (action "j" "Down a semitone" 40178)
+      (action "J" "Down an octave" 40180)
+      (action "k" "Up a semitone" 40177)
+      (action "K" "Up an octave" 40179)
+      (action "l" "Right one grid unit" 40184)
+      (action "L" "Lengthen by one grid unit" 40446)
+    ]);
+    Q = midiMenu "quantize" "Quantize MIDI" [
+      (action "a" "Apply last settings" 40406)
+      (action "e" "Snap starts and ends to grid" 40729)
+      (action "g" "Snap note starts to grid" 40469)
+      (action "q" "Quantize dialog" 40009)
+      (action "u" "Unquantize" 40402)
+    ];
+    S = midiMenu "select" "Select MIDI notes" [
+      (action "a" "All notes" 40003)
+      (action "c" "Clear selection" 40214)
+      (repeatable (action "h" "Previous note" 40414))
+      (submenu "i" "Inside" [(action "s" "Notes in time selection" 40746)])
+      (repeatable (action "l" "Next note" 40413))
+      (action "p" "Same pitch" 40434)
+      (action "s" "Nearest to edit cursor" 40425)
+      (action "v" "Invert selection" 40501)
+    ];
+  };
+
   scriptsMenu = whichKey "scripts" "Scripts" [
     (submenu "c" "Track colors" [
       (action "c" "Random SWS palette color" "_SWS_TRACKRANDCOL")
@@ -246,6 +307,7 @@
   ];
 
   windows = [
+    (action "e" "Toggle Media Explorer" 50124)
     (action "g" "Snap/grid settings" 40071)
     (action "m" "Metronome settings" 40363)
     (action "r" "Render" 40015)
@@ -266,7 +328,7 @@
     objectMenus
     ++ trackMotions false
     ++ builtins.filter (entry: entry.key != "t") rangeMotions
-    ++ builtins.filter (entry: !(builtins.elem entry.key ["^" "$" "b" "e"])) timelineMotions
+    ++ builtins.filter (entry: !(builtins.elem entry.key ["^" "$" "b" "B" "e"])) timelineMotions
     ++ [
       {
         key = "^";
@@ -325,11 +387,18 @@
     source = pkgs.writeText "item-${motion}.lua" ''
       local r = reaper
       ${trackNavigation}
-      local motion = "${motion}"
+      local epsilon = 1e-8
       ${builtins.readFile ../_scripts/item-motion.lua}
+      local track = activeTrack()
+      if not track then return end
+      local target = itemEdge({trackClips(track)}, "${motion}", r.GetCursorPosition(), 1)
+      if target then r.SetEditCurPos(target, true, true) end
     '';
   };
 
+  previousGroup = itemMotion "previousGroup" "Previous group start on current track";
+  endingGroup = itemMotion "endingGroup" "Group end on current track";
+  nextGroup = itemMotion "nextGroup" "Next group start on current track";
   nextItem = itemMotion "next" "Next item start on current track";
   previousItem = itemMotion "previous" "Previous item start on current track";
   previousEnd = itemMotion "previous_end" "Previous item end on current track";
@@ -488,6 +557,7 @@
   '';
   editor = pkgs.writeText "reaper-operators.lua" ''
     ${gridSteps}
+    ${builtins.readFile ../_scripts/item-motion.lua}
     ${builtins.readFile ../_scripts/motions.lua}
     ${trackNavigation}
     ${builtins.readFile ../_scripts/objects.lua}
@@ -502,6 +572,7 @@
       }.${
         name
       } or null;
+    isMidi = lib.hasPrefix "midi-" name;
     isOperator = name == "view" || builtins.any (op: op.name == name) operators;
   in {
     path = "User/which-key-${name}.lua";
@@ -510,6 +581,12 @@
     source = pkgs.writeText "which-key-${name}.lua" ''
       local r = reaper
       ${trackNavigation}
+      local midiEditor = ${
+        if isMidi
+        then "r.MIDIEditor_GetActive()"
+        else "nil"
+      }
+      ${lib.optionalString isMidi "if not midiEditor then return end"}
       local title = ${lib.generators.toLua {} title}
       local fontFace = ${lib.generators.toLua {} font}
       local entries = ${lib.generators.toLua {} (sortBindings entries)}
@@ -575,6 +652,8 @@ in {
           "$" = 40043;
           "[" = 40632;
           "]" = 40633;
+          "{" = 40630;
+          "}" = 40631;
 
           # Grid navigation and time selection
           "Ctrl+H" = "_${fineLeft.commandId}";
@@ -595,8 +674,6 @@ in {
 
           # Toggle master track visibility
           M = 41610;
-          # Toggle explorer
-          "Shift+E" = 50124;
           # Toggle TCP
           "Shift+P" = 43185;
           # Toggle project notes
@@ -622,12 +699,14 @@ in {
           Mousewheel = 989;
         };
 
-      midiEditor = {
-        # Zoom horizontally
-        "Ctrl+Mousewheel" = 40431;
-        # Zoom vertically
-        "Alt+Mousewheel" = 40430;
-      };
+      midiEditor =
+        (lib.mapAttrs (_: script: "_${script.commandId}") midiMenus)
+        // {
+          # Zoom horizontally
+          "Ctrl+Mousewheel" = 40431;
+          # Zoom vertically
+          "Alt+Mousewheel" = 40430;
+        };
     };
 
     keyBindings = [
@@ -690,6 +769,7 @@ in {
     scripts =
       operatorMenus
       ++ countScripts
+      ++ builtins.attrValues midiMenus
       ++ [
         {
           path = "User/select-track-items.lua";
@@ -927,6 +1007,9 @@ in {
         expandRight
         expandFineLeft
         expandFineRight
+        previousGroup
+        endingGroup
+        nextGroup
         nextItem
         previousItem
         previousEnd
