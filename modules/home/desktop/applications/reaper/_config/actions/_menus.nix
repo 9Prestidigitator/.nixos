@@ -34,6 +34,7 @@
     (picker "D" "Delete FX" "delete")
     (submenu "i" "Insert plugin" insertPlugin)
     (picker "o" "Toggle Track FX Windows" "fx")
+    (action "p" "Open track FX chain" "_RS_open_track_fx")
   ];
 
   insertPlugin = [

@@ -39,6 +39,7 @@
       (bind "C-=" "Zoom in vertically" 40111)
       (bind "C--" "Zoom out vertically" 40112)
 
+      (bind "0" "Project start" 40042)
       (bind "^" "Project start" 40042)
       (bind "$" "Project end" 40043)
       (bind "[" "Loop start" 40632)

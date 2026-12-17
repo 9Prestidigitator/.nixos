@@ -7,7 +7,15 @@
 }: let
   bindings = import ./_bindings.nix {inherit lib;};
   navigation = import ./_navigation.nix {inherit lib pkgs bindings;};
-  inherit (import ./_which-key.nix {inherit lib pkgs config bindings navigation;}) whichKey operatorMenu trackCursor;
+  inherit
+    (import ./_which-key.nix {
+      inherit lib pkgs config bindings navigation;
+      inherit (keys) globalEntries;
+    })
+    whichKey
+    operatorMenu
+    trackCursor
+    ;
 
   menus = import ./_menus.nix {inherit bindings navigation whichKey;};
   midiMenus = import ./_midi.nix {inherit bindings whichKey reaperActions;};

@@ -172,6 +172,7 @@
       (target "z" "Center cursor and track" "center")
       (target "Z" "Fit selected tracks vertically" "selectedTracks")
       (action "n" "Toggle track height lock" 42336)
+      (action "N" "Toggle relative track numbers" "_RS_toggle_track_numbers")
       (action "F" "Toggle follow playhead" 40036)
       (action "B" "Toggle continuous scrolling" 41817)
     ];
