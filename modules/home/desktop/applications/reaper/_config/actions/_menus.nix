@@ -67,6 +67,8 @@
     (submenu "c" "Track colors" [
       (action "c" "Random SWS palette color" "_SWS_TRACKRANDCOL")
       (action "g" "Gradient between tracks" "_RS_track_color_span")
+      (action "p" "Paste track color" "_RS_paste_track_color")
+      (action "y" "Copy track color" "_RS_copy_track_color")
     ])
     (action "e" "Open project directory" "_RS_open_project_directory")
     (action "i" "Render selected DIs" "_RS_render_di")
