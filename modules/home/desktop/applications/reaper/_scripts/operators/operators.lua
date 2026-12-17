@@ -54,8 +54,13 @@ local function hasTrackContent(track)
 end
 
 -- Native copy/remove implicitly includes every descendant of a folder. Detach
--- partial folders inside the undo block so only the requested rows are cut.
+-- partial folders so only the requested rows reach the clipboard.
 local function detachPartialFolders(targets)
+  local changes = {}
+  local function set(track, field, value)
+    changes[#changes + 1] = {track, field, r.GetMediaTrackInfo_Value(track, field)}
+    r.SetMediaTrackInfo_Value(track, field, value)
+  end
   local included = {}
   for _, track in ipairs(targets) do included[track] = true end
   for i = #targets, 1, -1 do
@@ -71,21 +76,44 @@ local function detachPartialFolders(targets)
       if partial then
         if closing then
           local delta = r.GetMediaTrackInfo_Value(closing, "I_FOLDERDEPTH")
-          r.SetMediaTrackInfo_Value(closing, "I_FOLDERDEPTH", delta + 1)
+          set(closing, "I_FOLDERDEPTH", delta + 1)
         end
-        r.SetMediaTrackInfo_Value(parent, "I_FOLDERDEPTH", 0)
-        r.SetMediaTrackInfo_Value(parent, "I_FOLDERCOMPACT", 0)
+        set(parent, "I_FOLDERDEPTH", 0)
+        set(parent, "I_FOLDERCOMPACT", 0)
       end
+    end
+  end
+  return function()
+    for i = #changes, 1, -1 do
+      r.SetMediaTrackInfo_Value(table.unpack(changes[i]))
     end
   end
 end
 
--- dd counts tracks. dj and dk count steps and include both endpoints.
-local function cutTracks(motion, count, counted)
+local function copyTracks(targets)
+  if #targets == 0 then return end
+  local selected = {}
+  for i = 0, r.CountSelectedTracks(0) - 1 do
+    selected[#selected + 1] = r.GetSelectedTrack(0, i)
+  end
+  r.PreventUIRefresh(1)
+  local restore = detachPartialFolders(targets)
+  for _, track in ipairs(selected) do r.SetTrackSelected(track, false) end
+  for _, track in ipairs(targets) do r.SetTrackSelected(track, true) end
+  r.Main_OnCommand(40210, 0)
+  for _, track in ipairs(targets) do r.SetTrackSelected(track, false) end
+  for _, track in ipairs(selected) do r.SetTrackSelected(track, true) end
+  restore()
+  r.PreventUIRefresh(-1)
+  r.UpdateArrange()
+end
+
+-- Doubled operators count tracks. Vertical motions include both endpoints.
+local function trackOperation(operator, motion, count, counted)
   local track = activeTrack()
   if not track then return end
   local current = trackIndex(track)
-  local destination = motion == "cutTrack"
+  local destination = motion == "currentTrack"
     and trackDestination(current, "trackDown", count - 1)
     or trackDestination(current, motion, count, counted)
   if destination == current and (motion == "trackUp" or motion == "trackDown") then return end
@@ -97,9 +125,10 @@ local function cutTracks(motion, count, counted)
     local candidate = r.GetTrack(0, i)
     if visibleTrack(candidate) then
       targets[#targets + 1] = candidate
-      if hasTrackContent(candidate) then occupied = occupied + 1 end
+      if operator == "delete" and hasTrackContent(candidate) then occupied = occupied + 1 end
     end
   end
+  if operator == "yank" then return copyTracks(targets) end
   if occupied > 0 then
     local message = first == last
       and ("Cut track %d? It has media, FX or automation."):format(first + 1)
@@ -122,9 +151,17 @@ local function operate(operator, entry, count, counted)
   if operator == "view" then return fitView(entry, count, counted) end
   assert(descriptions[operator], "Unknown editing operator")
   local motion = entry.motion
-  if operator == "delete" and (motion == "cutTrack" or motion == "trackUp" or motion == "trackDown"
+  if operator == "yank" and entry.verticalOnly then
+    local tracks = {}
+    for i = 0, r.CountSelectedTracks(0) - 1 do
+      local track = r.GetSelectedTrack(0, i)
+      if visibleTrack(track) then tracks[#tracks + 1] = track end
+    end
+    return copyTracks(tracks)
+  end
+  if (operator == "delete" or operator == "yank") and (motion == "currentTrack" or motion == "trackUp" or motion == "trackDown"
       or motion == "trackFirst" or motion == "trackLast") then
-    return cutTracks(motion, count, counted)
+    return trackOperation(operator, motion, count, counted)
   end
   r.PreventUIRefresh(1)
   local editing = false
@@ -226,6 +263,7 @@ local function beginVisual(mode)
     if motion == "trackUp" or motion == "trackDown" or motion == "swapTracks"
         or motion == "trackFirst" or motion == "trackLast"
         or motion == "skipUp" or motion == "skipDown" or motion == "jumpTrack" then
+      if not visual.target.horizontal then visual.target.verticalOnly = true end
       return extendTracks(motion, count, counted)
     end
     if motion == "swap" or motion == "startEdge" or motion == "endEdge" then
@@ -249,6 +287,7 @@ local function beginVisual(mode)
       if not destination then return end
       edge = destination
     end
+    visual.target.horizontal, visual.target.verticalOnly = true, false
     if math.abs(edge - anchor) < epsilon then edge = anchor end
     r.GetSet_LoopTimeRange(true, loop, math.min(anchor, edge), math.max(anchor, edge), false)
     r.SetEditCurPos(edge, true, false)
