@@ -184,6 +184,11 @@ end
 local function execute(entry)
   if entry.motion then return operate(operator, entry, count(), prefix ~= nil or digits ~= "") end
 
+  if entry.restore then
+    r.SetExtState("which-key", "restore:" .. tostring(r.EnumProjects(-1)), entry.restore, false)
+    return
+  end
+
   if entry.extendView then
     local left, right = r.GetSet_ArrangeView2(0, false, 0, 0)
     if entry.extendView == "start" then
