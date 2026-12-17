@@ -84,6 +84,7 @@
   goEntries = [
     (repeatable (action "e" "Previous item end" "_${previousEnd.commandId}"))
     ((jump "g" "First track / track number" "first") // {count = "absolute";})
+    (recall "i" "Restore item selection" "items")
     (recall "l" "Restore loop selection" "loop")
     (action "n" "New Project Tab" 40859)
     (action "p" "Preferences" 40016)
