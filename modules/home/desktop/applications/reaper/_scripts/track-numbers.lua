@@ -1,6 +1,8 @@
 -- WALTER exposes the index rectangle, but not a way to change its text.
 -- Draw over the Reapertips number strip without changing track names or colors.
 local tcp, font, gdi
+local osName = r.GetOS()
+local numberFont = (osName:match("OSX") or osName:match("macOS")) and "Menlo" or "DejaVu Sans Mono"
 local badges, rows = {}, {}
 local project, revision, theme, nextCheck, rowCount
 local function removeBadge(track)
@@ -23,20 +25,23 @@ end)
 local function rect(track, element)
   local ok, value = r.GetSetMediaTrackInfo_String(track, "P_UI_RECT:tcp." .. element, "", false)
   if not ok then return end
-  local x, y, w, h = value:match("^(%-?%d+) (%-?%d+) (%d+) (%d+)$")
-  if x and tonumber(w) > 0 then return tonumber(x), tonumber(y), tonumber(w), tonumber(h) end
+  local x, y, w, h = value:match("^(%-?%d+) (%-?%d+) (%d+) (%-?%d+)$")
+  if x and tonumber(w) > 0 then return tonumber(x), tonumber(y), tonumber(w), math.abs(tonumber(h)) end
 end
 
 -- Locate the panel by its client bounds, even when another window covers it.
 local function findPanel(track)
   local x, y, width = rect(track, "size")
   if not x then return end
-  local top = y - r.GetMediaTrackInfo_Value(track, "I_TCPY")
+  local offset = r.GetMediaTrackInfo_Value(track, "I_TCPY")
   local _, children = r.JS_Window_ListAllChild(r.GetMainHwnd())
   for address in children:gmatch("[^,]+") do
     local win = r.JS_Window_HandleFromAddress(address)
-    local ok, left, upper, right = r.JS_Window_GetClientRect(win)
-    if ok and left == x and math.abs(top - upper) < 2 and right - left == width then return win end
+    local ok, w = r.JS_Window_GetClientSize(win)
+    if ok and math.abs(w - width) <= 1 then
+      local left, top = r.JS_Window_ScreenToClient(win, x, y)
+      if math.abs(left) <= 1 and math.abs(top - offset) <= 1 then return win end
+    end
   end
 end
 
@@ -47,7 +52,7 @@ local function drawBadge(track, x, y, width, label, current)
   if badge then removeBadge(track) end
   if not font then
     font = r.JS_LICE_CreateFont()
-    gdi = r.JS_GDI_CreateFont(13, 0, 600, false, false, false, "DejaVu Sans Mono")
+    gdi = r.JS_GDI_CreateFont(13, 0, 600, false, false, false, numberFont)
     r.JS_LICE_SetFontFromGDI(font, gdi, "")
   end
   local pixels = math.max(18, #label * 8 + 2)
@@ -86,11 +91,16 @@ local function drawTrackNumbers()
     clearNumbers()
     tcp = nil
     for _, track in ipairs(rows) do
-      if r.GetMediaTrackInfo_Value(track, "I_TCPY") >= 0 then tcp = findPanel(track); break end
+      if r.GetMediaTrackInfo_Value(track, "I_TCPY") + r.GetMediaTrackInfo_Value(track, "I_TCPH") > 0 then
+        tcp = findPanel(track)
+        break
+      end
     end
     if not tcp then return end
   end
-  local _, left, top, _, bottom = r.JS_Window_GetClientRect(tcp)
+  -- macOS screen Y increases upwards. Client coordinates increase downwards.
+  local ok, _, panelHeight = r.JS_Window_GetClientSize(tcp)
+  if not ok or panelHeight <= 0 then return clearNumbers() end
   local shown = {}
   -- Binary search for the first row on screen in large projects.
   local first, last = 1, #rows
@@ -102,7 +112,7 @@ local function drawTrackNumbers()
   for i = first, #rows do
     local track = rows[i]
     local offset = r.GetMediaTrackInfo_Value(track, "I_TCPY")
-    if offset >= bottom - top then break end
+    if offset >= panelHeight then break end
     if offset + r.GetMediaTrackInfo_Value(track, "I_TCPH") > 0 then
       local x, y, w, h = rect(track, "trackidx")
       if x and h >= 16 then
@@ -111,9 +121,10 @@ local function drawTrackNumbers()
         local width = math.floor(w / (1 + depth / 2) + 0.5)
         local folder = r.GetMediaTrackInfo_Value(track, "I_FOLDERDEPTH")
         local shift = folder > 0 and 8 or folder < 0 and -6 or 0
-        local cy = y - top + h / 2 + (shift - 8) * width / 18
+        local left, top = r.JS_Window_ScreenToClient(tcp, x, y)
+        local cy = top + h / 2 + (shift - 8) * width / 18
         local number = i == cursor and trackIndex(track) + 1 or math.abs(i - cursor)
-        drawBadge(track, x - left + w - width, math.floor(cy), width, string.format("%d", number), i == cursor)
+        drawBadge(track, left + w - width, math.floor(cy), width, string.format("%d", number), i == cursor)
         shown[track] = true
       end
     end
