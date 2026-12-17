@@ -7,6 +7,7 @@ local function setFinishKey()
   end
 end
 if visual then setFinishKey() end
+local columns = shortcutKey and 3 or 1
 local pageSize = math.max(16, #entries)
 local digits, prefix = initialCount or "", nil
 local function count()
@@ -298,8 +299,8 @@ local function start(kind)
     hints(entries)
   end
   local name = "REAPER which-key - " .. title
-  lastRows = menuRows(entries)
-  gfx.init(name, picker and 480 or 316, height(lastRows))
+  lastRows = math.ceil(menuRows(entries) / columns)
+  gfx.init(name, shortcutKey and columns * 320 or picker and 480 or 316, height(lastRows))
   window = r.JS_Window_Resize and r.JS_Window_Find(name, true)
   gfx.setfont(1, fontFace, 17)
   gfx.setfont(2, fontFace, 17, string.byte("b"))
@@ -354,7 +355,8 @@ end
 local function draw()
   local choices = visible()
   local offset = page * pageSize
-  local rows = math.min(pageSize, #choices - offset)
+  local total = math.min(pageSize, #choices - offset)
+  local rows = math.ceil(total / columns)
   fitRows(rows)
   local divider = numbered and 72 or 40
   if not picker then
@@ -366,14 +368,16 @@ local function draw()
   color(0x000000)
   gfx.rect(0, 0, gfx.w, gfx.h, true)
   header(#choices, right)
-  for i = 1, rows do
+  for i = 1, total do
+    local left = math.floor((i - 1) / rows) * gfx.w / columns
     local entry = choices[offset + i]
-    local y = headerHeight + padding + (i - 1) * rowHeight
+    local y = headerHeight + padding + ((i - 1) % rows) * rowHeight
     if numbered then
       text(tostring((entry.index + 1) % 10), 2, colors.muted, 4, y, 30, 1)
       text("/", 3, colors.muted, 30, y, 39, 1)
     end
-    text(entry.key, 2, colors.key, numbered and 43 or 3, y, divider - 3, 1)
+    local split = left + (shortcutKey and 68 or divider)
+    text(entry.key, 2, colors.key, left + (numbered and 43 or 3), y, split - 3, 1)
 
     local branch = entry.children or entry.picker
     local label = (branch and "+ " or "") .. entry.label
@@ -382,12 +386,12 @@ local function draw()
       local name, format = label:match("^(.*)  ·  (.+)$")
       if format then label, status = name, format end
     end
-    local limit = right
+    local limit = left + gfx.w / columns - 12
     if status ~= "" then
       text(status, 3, colors.muted, divider, y, right, 2)
       limit = right - gfx.measurestr(status) - 10
     end
-    text(label, 1, colors.label, divider + 4, y, limit)
+    text(label, 1, colors.label, split + 4, y, limit)
   end
 
   local bottom = headerHeight + padding * 2 + rows * rowHeight
@@ -396,6 +400,9 @@ local function draw()
   local y = bottom + 4
   text("Esc", 3, colors.label, 12, y, 44)
   text(visual and "Done" or "Cancel", 3, colors.muted, 43, y, 98)
+  if shortcutKey then
+    text("Press a key or click a row    ·    + menu    ·    C Ctrl    A Alt    S Shift", 3, colors.muted, 112, y, right)
+  end
   if digits ~= "" or #history > 0 then
     text("Backspace", 3, colors.label, 105, y, 182)
     text(digits ~= "" and "Digit" or "Back", 3, colors.muted, 184, y, 228)
@@ -414,7 +421,44 @@ local function closeMenu()
   end
 end
 
+-- Dispatch the original REAPER action so each branch keeps its own state,
+-- including numeric prefixes, operators and visual selections.
+local function overview(key)
+  local chord = shortcutKey(key)
+  if key == -1 or (key == 27 and not chord) then
+    closeMenu()
+    return true
+  end
+  if (gfx.mouse_wheel or 0) ~= 0 then
+    r.CSurf_OnScroll(0, gfx.mouse_wheel > 0 and -1 or 1)
+    gfx.mouse_wheel = 0
+  end
+  if (gfx.mouse_cap or 0) & 1 ~= 0 then
+    local row = math.floor((gfx.mouse_y - headerHeight - padding) / rowHeight)
+    local col = math.floor(gfx.mouse_x * columns / gfx.w)
+    if row >= 0 and row < lastRows and col >= 0 and col < columns then
+      local entry = entries[col * lastRows + row + 1]
+      chord = entry and (entry.commands and "1" or entry.key)
+    end
+  end
+  if not chord or chord == "Wheel" then return end
+  for _, entry in ipairs(entries) do
+    local command = entry.commands and entry.commands[tonumber(chord)]
+    if command then
+      closeMenu()
+      execute({command = command, label = entry.label})
+      return true
+    end
+    if entry.key == chord then
+      closeMenu()
+      execute(entry)
+      return true
+    end
+  end
+end
+
 local function handle(key)
+  if shortcutKey then return overview(key) end
   if key == -1 or key == 27 or (visual and (key == 13 or key == finishKey)) then
     closeMenu()
     return true
