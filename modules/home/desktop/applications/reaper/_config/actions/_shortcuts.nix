@@ -18,9 +18,9 @@
     ++ lib.zipListsWith (op: script: menu op.key script) operators operatorMenus
     ++ [
       (menu "/" scriptsMenu)
+      (menu "f" plugins)
       (menu "g" goTo)
       (menu "i" items)
-      (menu "p" plugins)
       (menu "r" record)
       (menu "t" trackTemplates)
       (menu "v" visual)
@@ -34,6 +34,7 @@
       (bind "S-Esc" "Clear items or loop" "_RS_clear_loop")
       (bind "Tab" "Cycle folder state" 1042)
       (bind "%" "Toggle repeat" 1068)
+      (bind "p" "Paste" 40058)
       (bind "u" "Undo" 40029)
       (bind "C-r" "Redo" 40030)
       (bind "C-=" "Zoom in vertically" 40111)

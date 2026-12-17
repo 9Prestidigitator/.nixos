@@ -32,9 +32,9 @@
     (picker "b" "Toggle FX bypass" "bypass")
     (picker "d" "Toggle FX offline" "offline")
     (picker "D" "Delete FX" "delete")
+    (action "f" "Open track FX chain" "_RS_open_track_fx")
     (submenu "i" "Insert plugin" insertPlugin)
     (picker "o" "Toggle Track FX Windows" "fx")
-    (action "p" "Open track FX chain" "_RS_open_track_fx")
   ];
 
   insertPlugin = [

@@ -113,8 +113,16 @@
     ++ timelineMotions
     ++ rangeMotions
     ++ (
-      if op.key == "d"
-      then [(motion "d" "Cut current track" "cutTrack")] ++ trackMotions false
+      if builtins.elem op.key ["d" "y"]
+      then
+        [
+          (motion op.key (
+            if op.key == "d"
+            then "Cut current track"
+            else "Copy current track"
+          ) "currentTrack")
+        ]
+        ++ trackMotions false
       else [(target op.key "Whole items at cursor" "whole")]
     )
     ++ lib.optionals (op.key == "s") (map (entry: entry // {key = lib.toLower entry.key;})
