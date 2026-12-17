@@ -213,6 +213,22 @@ in {
       source = ../_scripts/audio/render-di.lua;
     }
     {
+      path = "User/copy-track-color.lua";
+      commandId = "RS_copy_track_color";
+      description = "Copy active track color";
+      source = pkgs.writeText "copy-track-color.lua" ''
+        ${trackPrelude}
+        local track = activeTrack()
+        if track then r.SetExtState("which-key", "track-color", tostring(r.GetTrackColor(track)), false) end
+      '';
+    }
+    {
+      path = "User/paste-track-color.lua";
+      commandId = "RS_paste_track_color";
+      description = "Paste color to selected tracks";
+      source = pkgs.writeText "paste-track-color.lua" (trackPrelude + builtins.readFile ../_scripts/tracks/paste-track-color.lua);
+    }
+    {
       path = "User/track-color-span.lua";
       commandId = "RS_track_color_span";
       description = "Color tracks between selected endpoints";
