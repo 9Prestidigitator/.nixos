@@ -31,10 +31,19 @@ end
 
 local function start()
   local draw = createOverlay()
+  local nextDraw, hadFocus = 0, false
   local function update()
-    watchSelections()
-    if draw then draw() end
-    drawTrackNumbers()
+    local now = r.time_precise()
+    -- Some backends never report keyboard focus. Keep normal rates there.
+    local focused = r.JS_Window_GetFocus and r.JS_Window_GetFocus()
+    if focused then hadFocus = true end
+    local inactive = hadFocus and not focused
+    watchSelections(now, inactive)
+    if not inactive or now >= nextDraw then
+      if draw then draw() end
+      drawTrackNumbers(now)
+      nextDraw = now + 0.5
+    end
     r.defer(update)
   end
   update()
