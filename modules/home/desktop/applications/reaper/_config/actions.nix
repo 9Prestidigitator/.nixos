@@ -5,10 +5,10 @@
   reaperActions,
   ...
 }: let
-  bindings = import ./_bindings.nix {inherit lib;};
-  navigation = import ./_navigation.nix {inherit lib pkgs bindings;};
+  bindings = import ./_actions/bindings.nix {inherit lib;};
+  navigation = import ./_actions/navigation.nix {inherit lib pkgs bindings;};
   inherit
-    (import ./_which-key.nix {
+    (import ./_actions/which-key.nix {
       inherit lib pkgs config bindings navigation;
       inherit (keys) globalEntries;
     })
@@ -17,10 +17,10 @@
     trackCursor
     ;
 
-  menus = import ./_menus.nix {inherit bindings navigation whichKey;};
-  midiMenus = import ./_midi.nix {inherit bindings whichKey reaperActions;};
-  editing = import ./_operators.nix {inherit lib pkgs bindings navigation menus whichKey operatorMenu;};
-  keys = import ./_shortcuts.nix {
+  menus = import ./_actions/menus.nix {inherit bindings navigation whichKey;};
+  midiMenus = import ./_actions/midi.nix {inherit bindings whichKey reaperActions;};
+  editing = import ./_actions/operators.nix {inherit lib pkgs bindings navigation menus whichKey operatorMenu;};
+  keys = import ./_actions/shortcuts.nix {
     inherit lib reaperActions menus midiMenus navigation editing;
   };
   globalMenu = whichKey "global" "All shortcuts" keys.globalEntries;
