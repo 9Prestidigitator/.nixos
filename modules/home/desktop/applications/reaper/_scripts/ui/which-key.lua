@@ -494,6 +494,8 @@ local function handle(key)
   local chord
   if not picker then
     if (mods & 4) ~= 0 and (key == 8 or key == 104) then chord = (mods & 8) ~= 0 and "C-H" or "C-h"
+    elseif key == 5 or ((mods & 4) ~= 0 and key == 101) then chord = "C-e"
+    elseif key == 25 or ((mods & 4) ~= 0 and key == 121) then chord = "C-y"
     elseif key == 12 or ((mods & 4) ~= 0 and key == 108) then chord = (mods & 8) ~= 0 and "C-L" or "C-l"
     elseif key == 330 or ((mods & 16) ~= 0 and key == 106) then chord = "A-j"
     elseif key == 331 or ((mods & 16) ~= 0 and key == 107) then chord = "A-k" end
@@ -516,8 +518,9 @@ local function handle(key)
   end
   if not chord and (key <= 0 or key >= 128) then return end
   local char = chord or string.char(key)
-  if not picker and char:match("^%d$") then
-    if (digits ~= "" or char ~= "0") and #counted(entries) > 0 then
+  -- A leading zero is a motion. Subsequent zeros extend the count.
+  if not picker and char:match("^%d$") and (digits ~= "" or char ~= "0") then
+    if #counted(entries) > 0 then
       local nextCount = tonumber(digits .. char) * (prefix or 1)
       if nextCount > 99999 then
         closeMenu()

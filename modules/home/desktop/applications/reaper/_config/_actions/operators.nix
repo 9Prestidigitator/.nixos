@@ -50,6 +50,7 @@
     (submenu "a" "Around" (map (entry: entry // {around = true;}) objects))
   ];
   timelineMotions = [
+    (target "0" "To project start" "projectStart")
     (target "$" "To last item end" "last")
     (target "^" "To first item start" "first")
     (motion "C-h" "Back half a grid division" "fineLeft")
@@ -156,13 +157,13 @@
     objectMenus
     ++ trackMotions false
     ++ builtins.filter (entry: entry.key != "t") rangeMotions
-    ++ builtins.filter (entry: !(builtins.elem entry.key ["^" "$" "b" "B" "e"])) timelineMotions
+    ++ builtins.filter (entry: !(builtins.elem entry.key ["0" "^" "$" "b" "B" "e"])) timelineMotions
+    ++ map (key: {
+      inherit key;
+      label = "Show project start";
+      extendView = "start";
+    }) ["0" "^"]
     ++ [
-      {
-        key = "^";
-        label = "Show project start";
-        extendView = "start";
-      }
       {
         key = "$";
         label = "Show project end";

@@ -10,6 +10,19 @@
   '';
   itemAtCursor = trackPrelude + builtins.readFile ../_scripts/items/item-at-cursor.lua;
 
+  trackToggle = mode: exclusive: let
+    name = "toggle_${lib.optionalString exclusive "exclusive_"}${mode}";
+  in {
+    path = "User/${name}.lua";
+    commandId = "RS_${name}";
+    description = "Toggle ${lib.optionalString exclusive "exclusive "}${mode} on active track";
+    source = pkgs.writeText "${name}.lua" ''
+      ${trackPrelude}
+      local mode, exclusive = "${mode}", ${lib.boolToString exclusive}
+      ${builtins.readFile ../_scripts/tracks/toggle-mute-solo.lua}
+    '';
+  };
+
   # Stem separation
   stemModel = pkgs.fetchurl {
     name = "htdemucs_6s.safetensors";
@@ -85,6 +98,16 @@
   '';
 in {
   programs.reaper.actions.scripts = [
+    (trackToggle "mute" false)
+    (trackToggle "mute" true)
+    (trackToggle "solo" false)
+    (trackToggle "solo" true)
+    {
+      path = "User/reveal-item-source.lua";
+      commandId = "RS_reveal_item_source";
+      description = "Reveal item source in file manager";
+      source = pkgs.writeText "reveal-item-source.lua" (itemAtCursor + builtins.readFile ../_scripts/items/reveal-item-source.lua);
+    }
     {
       path = "User/select-track-items.lua";
       commandId = "RS_select_track_items";

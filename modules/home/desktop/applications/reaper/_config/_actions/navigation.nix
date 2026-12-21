@@ -71,6 +71,23 @@
       if destination ~= index then focusTrack(r.GetTrack(0, destination), ${lib.boolToString extend}) end
     '';
   };
+  scrollView = direction: {
+    path = "User/scroll-${direction}.lua";
+    commandId = "RS_scroll_${direction}";
+    description = "Scroll view ${direction} keeping the active track visible";
+    source = pkgs.writeText "scroll-${direction}.lua" ''
+      local r = reaper
+      ${trackNavigation}
+      local direction = ${
+        if direction == "down"
+        then "1"
+        else "-1"
+      }
+      ${builtins.readFile ../../_scripts/navigation/scroll-view.lua}
+    '';
+  };
+  scrollDown = scrollView "down";
+  scrollUp = scrollView "up";
   nextTrack = moveTrack "next_track" "trackDown" false;
   previousTrack = moveTrack "previous_track" "trackUp" false;
   extendDown = moveTrack "extend_down" "trackDown" true;
@@ -80,6 +97,8 @@ in {
   motions = map repeatable [
     (action "b" "Previous item" "_${previousItem.commandId}")
     (action "B" "Previous group start" "_${previousGroup.commandId}")
+    (action "C-e" "Scroll view down" "_${scrollDown.commandId}")
+    (action "C-y" "Scroll view up" "_${scrollUp.commandId}")
     (action "e" "Item end" "_${itemEnd.commandId}")
     (action "E" "Group end" "_${endingGroup.commandId}")
     (action "h" "Grid left" "_${gridLeft.commandId}")
@@ -94,6 +113,8 @@ in {
     (action "W" "Next group start" "_${nextGroup.commandId}")
   ];
   scripts = [
+    scrollDown
+    scrollUp
     nextTrack
     previousTrack
     extendDown
