@@ -2,6 +2,7 @@ local timelineUnit = {grid = true, beat = true, measure = true, region = true, r
 
 local steps = {fineLeft = true, fineRight = true, left = true, right = true, prevMeasure = 40840, nextMeasure = 40839}
 local function boundaries(tracks, motion, cursor, count)
+  if motion == "projectStart" then return cursor, 0 end
   if steps[motion] == true then
     local left = motion == "left" or motion == "fineLeft"
     return cursor, gridStep(cursor, left, count, motion == "fineLeft" or motion == "fineRight")

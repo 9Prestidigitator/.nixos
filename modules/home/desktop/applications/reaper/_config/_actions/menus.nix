@@ -6,6 +6,7 @@
   inherit (bindings) action submenu repeatable template plugin cockos picker jump recall;
   inherit (navigation) previousEnd;
   trackEntries = [
+    (action ";" "Group under compact parent" "_RS_group_tracks")
     (submenu "c" "Lanes and comping" [
       (action "a" "Enable lanes and start a new comp" "_custom_start_comp")
       (action "d" "Delete lanes without media" 42689)
@@ -20,9 +21,13 @@
     ])
     (repeatable (template "g" "Guitar Template" "rec_guitar.RTrackTemplate"))
     (repeatable (template "G" "Guitar Template (432 Hz)" "rec_guitar_432.RTrackTemplate"))
-    (action "m" "Group under compact parent" "_RS_group_tracks")
+    (action "i" "Routing and I/O" 40293)
+    (action "m" "Toggle mute" "_RS_toggle_mute")
+    (action "M" "Toggle exclusive mute" "_RS_toggle_exclusive_mute")
     (repeatable (picker "q" "Find track template" "templates"))
     (action "r" "Rename last track" 40696)
+    (action "s" "Toggle solo" "_RS_toggle_solo")
+    (action "S" "Toggle exclusive solo" "_RS_toggle_exclusive_solo")
     (repeatable (action "t" "New empty track" 40001))
     (repeatable (action "T" "New track above" "_SWS_INSRTTRKABOVE"))
   ];
@@ -60,6 +65,7 @@
     (action "p" "Selected item properties" 40009)
     (action "P" "Item properties at playhead" "_RS_item_properties_at_playhead")
     (action "s" "Split at playhead" 40012)
+    (action "x" "Reveal item source in file manager" "_RS_reveal_item_source")
   ];
 
   scriptsMenu = whichKey "scripts" "Scripts" [
