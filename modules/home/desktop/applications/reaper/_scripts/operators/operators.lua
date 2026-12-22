@@ -151,7 +151,9 @@ local function operate(operator, entry, count, counted)
   if operator == "view" then return fitView(entry, count, counted) end
   assert(descriptions[operator], "Unknown editing operator")
   local motion = entry.motion
-  if operator == "yank" and entry.verticalOnly then
+  if entry.verticalOnly then
+    -- A track-only selection must never edit a pre-existing time or loop range.
+    if operator ~= "yank" then return end
     local tracks = {}
     for i = 0, r.CountSelectedTracks(0) - 1 do
       local track = r.GetSelectedTrack(0, i)
@@ -171,6 +173,7 @@ local function operate(operator, entry, count, counted)
     if operator == "yank" then return yank(target) end
     r.Undo_BeginBlock2(0)
     editing = true
+    if operator == "delete" or operator == "change" then yank(target) end
     edit(operator, target)
   end)
   if editing then r.Undo_EndBlock2(0, descriptions[operator] .. " " .. entry.label, -1) end

@@ -1,10 +1,9 @@
 {
   bindings,
   whichKey,
-  navigation,
+  motions,
 }: let
-  inherit (bindings) action submenu repeatable template plugin cockos picker jump recall;
-  inherit (navigation) previousEnd;
+  inherit (bindings) action submenu repeatable plugin cockos picker recall;
   trackEntries = [
     (action ";" "Group under compact parent" "_RS_group_tracks")
     (submenu "c" "Lanes and comping" [
@@ -19,8 +18,6 @@
       (action "v" "Toggle collapsed lanes" 42638)
       (action "x" "Stop comping" 42692)
     ])
-    (repeatable (template "g" "Guitar Template" "rec_guitar.RTrackTemplate"))
-    (repeatable (template "G" "Guitar Template (432 Hz)" "rec_guitar_432.RTrackTemplate"))
     (action "i" "Routing and I/O" 40293)
     (action "m" "Toggle mute" "_RS_toggle_mute")
     (action "M" "Toggle exclusive mute" "_RS_toggle_exclusive_mute")
@@ -89,19 +86,19 @@
   ];
 
   goTo = whichKey "go-to" "Go to" goEntries;
-  goEntries = [
-    (repeatable (action "e" "Previous item end" "_${previousEnd.commandId}"))
-    ((jump "g" "First track / track number" "first") // {count = "absolute";})
-    (recall "i" "Restore item selection" "items")
-    (recall "l" "Restore loop selection" "loop")
-    (action "n" "New Project Tab" 40859)
-    (action "p" "Preferences" 40016)
-    (picker "q" "Find track" "tracks")
-    (action "t" "Next Project Tab" 40861)
-    (action "T" "Previous Project Tab" 40862)
-    (recall "v" "Restore time selection" "time")
-    (recall "V" "Restore track selection" "tracks")
-  ];
+  goEntries =
+    motions.go
+    ++ [
+      (recall "i" "Restore item selection" "items")
+      (recall "l" "Restore loop selection" "loop")
+      (action "n" "New Project Tab" 40859)
+      (action "p" "Preferences" 40016)
+      (picker "q" "Find track" "tracks")
+      (action "t" "Next Project Tab" 40861)
+      (action "T" "Previous Project Tab" 40862)
+      (recall "v" "Restore time selection" "time")
+      (recall "V" "Restore track selection" "tracks")
+    ];
 
   windows = [
     (action "e" "Toggle Media Explorer" 50124)

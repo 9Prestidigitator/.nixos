@@ -2,13 +2,13 @@
   lib,
   pkgs,
   bindings,
-  navigation,
+  motions,
   menus,
   whichKey,
   operatorMenu,
 }: let
-  inherit (bindings) action repeatable submenu motion target boundary;
-  inherit (navigation) fineLeft fineRight motions;
+  inherit (bindings) action submenu motion target boundary;
+  inherit (motions) timeline ranges tracks goMenu;
   inherit (menus) trackEntries goEntries;
   operators = [
     {
@@ -45,43 +45,19 @@
     (motion "w" "Item" "item")
     (motion "W" "Touching items" "group")
   ];
-  objectMenus = [
+  objectMenus = map (menu: menu // {objectMenu = true;}) [
     (submenu "i" "Inside" objects)
     (submenu "a" "Around" (map (entry: entry // {around = true;}) objects))
-  ];
-  timelineMotions = [
-    (target "0" "To project start" "projectStart")
-    (target "$" "To last item end" "last")
-    (target "^" "To first item start" "first")
-    (motion "C-h" "Back half a grid division" "fineLeft")
-    (motion "C-l" "Forward half a grid division" "fineRight")
-    (motion "b" "To previous item start" "previous")
-    (motion "B" "To previous group start" "previousGroup")
-    (motion "e" "To item end" "ending")
-    (motion "E" "To group end" "endingGroup")
-    (motion "h" "To previous grid line" "left")
-    (motion "H" "Back one measure" "prevMeasure")
-    (motion "l" "To next grid line" "right")
-    (motion "L" "Forward one measure" "nextMeasure")
-    (motion "w" "To next item start" "next")
-    (motion "W" "To next group start" "nextGroup")
-  ];
-  trackMotions = visualMode: [
-    (submenu "g" "Go to" ([(motion "g" "First track / track number" "trackFirst")]
-        ++ lib.optional visualMode (motion "G" "Add last or numbered track" "jumpTrack")))
-    (motion "G" "Last track / track number" "trackLast")
-    (motion "j" "Through track below" "trackDown")
-    (motion "k" "Through track above" "trackUp")
   ];
   visual = whichKey "visual" "Visual selection" (visualEntries "v");
   visualLoop = whichKey "visual-loop" "Visual loop" (visualEntries "V");
   visualEntries = key:
     objectMenus
-    ++ timelineMotions
-    ++ trackMotions true
+    ++ timeline
+    ++ tracks
+    ++ motions.visualTracks
     ++ [
-      (motion "A-j" "Skip tracks down" "skipDown")
-      (motion "A-k" "Skip tracks up" "skipUp")
+      (goMenu true true)
       (target "o" (
         if key == "V"
         then "Swap loop edge"
@@ -104,17 +80,15 @@
       apply = op.name;
     })
     operators;
-  rangeMotions = [
-    (target "(" "To time selection start" "rangeStart")
-    (target ")" "To time selection end" "rangeEnd")
-    (target "t" "Inside time selection" "range")
-  ];
-  operatorEntries = op:
+  operatorEntries = op: let
+    trackwise = builtins.elem op.key ["d" "y"];
+  in
     objectMenus
-    ++ timelineMotions
-    ++ rangeMotions
+    ++ timeline
+    ++ ranges
+    ++ [(goMenu trackwise false)]
     ++ (
-      if builtins.elem op.key ["d" "y"]
+      if trackwise
       then
         [
           (motion op.key (
@@ -123,20 +97,15 @@
             else "Copy current track"
           ) "currentTrack")
         ]
-        ++ trackMotions false
+        ++ tracks
       else [(target op.key "Whole items at cursor" "whole")]
     )
-    ++ lib.optionals (op.key == "s") (map (entry: entry // {key = lib.toLower entry.key;})
-      (builtins.filter (entry: builtins.elem entry.key ["J" "K"]) motions));
+    ++ lib.optionals (op.key == "s") motions.selectTracks;
   operatorMenus = map (op: operatorMenu op.name op.label (operatorEntries op)) operators;
 
-  countMenu = whichKey "count" "Count" (motions
+  countMenu = whichKey "count" "Count" (motions.counted
     ++ map (op: (submenu op.key op.label (operatorEntries op)) // {operator = op.name;}) operators
     ++ [
-      (repeatable (action "C-h" "Back half a grid division" "_${fineLeft.commandId}"))
-      (repeatable (action "C-H" "Jog left one pixel" "_custom_jog_left"))
-      (repeatable (action "C-l" "Forward half a grid division" "_${fineRight.commandId}"))
-      (repeatable (action "C-L" "Jog right one pixel" "_custom_jog_right"))
       ((submenu "z" "View" viewEntries) // {operator = "view";})
       ((submenu "v" "Visual selection" (visualEntries "v")) // {visual = "range";})
       ((submenu "V" "Visual loop" (visualEntries "V")) // {visual = "loop";})
@@ -155,9 +124,10 @@
   view = operatorMenu "view" "View" viewEntries;
   viewEntries =
     objectMenus
-    ++ trackMotions false
-    ++ builtins.filter (entry: entry.key != "t") rangeMotions
-    ++ builtins.filter (entry: !(builtins.elem entry.key ["0" "^" "$" "b" "B" "e"])) timelineMotions
+    ++ tracks
+    ++ [(goMenu true false)]
+    ++ builtins.filter (entry: entry.key != "t") ranges
+    ++ builtins.filter (entry: !(builtins.elem entry.key ["0" "^" "$" "b" "B" "e"])) timeline
     ++ map (key: {
       inherit key;
       label = "Show project start";
@@ -174,7 +144,7 @@
       (action "f" "Cycle track folder state" 1041)
       (target "b" "Active track at bottom" "alignBottom")
       (target "e" "Cursor at right edge" "alignRight")
-      (submenu "m" "Fit timeline motion" (timelineMotions ++ rangeMotions))
+      (submenu "m" "Fit timeline motion" (timeline ++ ranges))
       (target "s" "Cursor at left edge" "alignLeft")
       (target "S" "Fit selected items" "selectedItems")
       (target "t" "Active track at top" "alignTop")

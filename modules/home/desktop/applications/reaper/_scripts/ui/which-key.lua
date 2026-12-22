@@ -212,6 +212,9 @@ local function execute(entry)
   end
 
   if entry.target then
+    if entry.target == "top" or entry.target == "bottom" then
+      return focusViewTrack(entry.target, count())
+    end
     focusTrack(numberedTrack(count() - 1))
     return
   end
@@ -571,7 +574,7 @@ local function handle(key)
         end
         if entry.children then
           history[#history + 1] = {
-            entries = entries, digits = digits, prefix = prefix, operator = operator, label = entry.label,
+            entries = entries, digits = digits, prefix = prefix, operator = operator, label = entry.label, objectMenu = entry.objectMenu,
           }
           if digits ~= "" then prefix = count() end
           digits, operator = "", entry.operator or operator
@@ -579,7 +582,7 @@ local function handle(key)
           return
         end
         if visual and entry.motion then
-          visual.move(entry, count(), #history > 0, prefix ~= nil or digits ~= "")
+          visual.move(entry, count(), history[1] and history[1].objectMenu, prefix ~= nil or digits ~= "")
           if visual.exitAfterMotion then closeMenu(); return true end
           if #history > 0 then entries, history = history[1].entries, {} end
           digits, prefix, page = "", nil, 0

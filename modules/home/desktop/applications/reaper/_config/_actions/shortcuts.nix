@@ -3,18 +3,17 @@
   reaperActions,
   menus,
   midiMenus,
-  navigation,
+  motions,
   editing,
 }: let
   inherit (editing) operators operatorMenus countScripts visual visualLoop view;
   inherit (menus) scriptsMenu trackTemplates items plugins record goTo;
-  inherit (navigation) motions fineLeft fineRight expandLeft expandRight expandFineLeft expandFineRight;
   # Each entry supplies both the REAPER shortcut and its label in //.
   bind = key: label: command: {inherit key label command;};
   menu = key: script: bind key ("+ " + lib.removePrefix "Which-key: " script.description) "_${script.commandId}";
   counts = lib.imap1 (n: script: bind (toString n) "+ Count" "_${script.commandId}") countScripts;
   main =
-    motions
+    motions.normal
     ++ lib.zipListsWith (op: script: menu op.key script) operators operatorMenus
     ++ [
       (menu "/" scriptsMenu)
@@ -28,7 +27,6 @@
       (menu "z" view)
 
       (bind "S" "Select track items" "_RS_select_track_items")
-      (bind "G" "Last track" "_RS_last_track")
       (bind "Esc" "Clear selection" "_RS_clear_selection")
       (bind "C-Esc" "Reset selections" "_RS_reset_selection")
       (bind "S-Esc" "Clear items or loop" "_RS_clear_loop")
@@ -40,21 +38,6 @@
       (bind "C-=" "Zoom in vertically" 40111)
       (bind "C--" "Zoom out vertically" 40112)
 
-      (bind "0" "Project start" 40042)
-      (bind "^" "Project start" 40042)
-      (bind "$" "Project end" 40043)
-      (bind "[" "Loop start" 40632)
-      (bind "]" "Loop end" 40633)
-      (bind "{" "Time selection start" 40630)
-      (bind "}" "Time selection end" 40631)
-      (bind "C-h" "Half grid left" "_${fineLeft.commandId}")
-      (bind "C-l" "Half grid right" "_${fineRight.commandId}")
-      (bind "C-H" "Jog left" "_custom_jog_left")
-      (bind "C-L" "Jog right" "_custom_jog_right")
-      (bind "A-h" "Extend left" "_${expandLeft.commandId}")
-      (bind "A-l" "Extend right" "_${expandRight.commandId}")
-      (bind "C-A-h" "Extend half grid left" "_${expandFineLeft.commandId}")
-      (bind "C-A-l" "Extend half grid right" "_${expandFineRight.commandId}")
       (bind "A-j" "Move tracks down" 43648)
       (bind "A-k" "Move tracks up" 43647)
 

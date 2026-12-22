@@ -75,3 +75,27 @@ local function focusTrack(track, extend)
   r.PreventUIRefresh(-1)
   r.UpdateArrange()
 end
+
+-- Count visible track panels from either edge without scrolling a partial row.
+local function focusViewTrack(edge, count)
+  if not r.JS_Window_GetScrollInfo then return end
+  local view = r.JS_Window_FindChildByID(r.GetMainHwnd(), 1000)
+  if not view then return end
+  local ok, _, height = r.JS_Window_GetScrollInfo(view, "v")
+  if not ok or height <= 0 then return end
+
+  local rows = {}
+  for i = 0, r.CountTracks(0) - 1 do
+    local track = r.GetTrack(0, i)
+    local y = r.GetMediaTrackInfo_Value(track, "I_TCPY")
+    local h = r.GetMediaTrackInfo_Value(track, "I_TCPH")
+    if h > 0 and y < height and y + h > 0 and visibleTrack(track) then
+      rows[#rows + 1] = track
+    end
+  end
+  if #rows == 0 then return end
+  count = math.min(count, #rows)
+  r.SetOnlyTrackSelected(rows[edge == "top" and count or #rows - count + 1])
+  r.Main_OnCommand(40914, 0) -- Set last touched track without scrolling.
+  r.UpdateArrange()
+end
