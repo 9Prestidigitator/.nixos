@@ -36,7 +36,10 @@
     (picker "D" "Delete FX" "delete")
     (action "f" "Open track FX chain" "_RS_open_track_fx")
     (submenu "i" "Insert plugin" insertPlugin)
+    (picker "m" "Move plugin" "move")
     (picker "o" "Toggle Track FX Windows" "fx")
+    (action "p" "Append FX chain to selected tracks" "_S&M_COPYFXCHAIN10")
+    (action "y" "Yank FX chain" "_S&M_COPYFXCHAIN5")
   ];
 
   insertPlugin = [
@@ -98,6 +101,13 @@
       (action "T" "Previous Project Tab" 40862)
       (recall "v" "Restore time selection" "time")
       (recall "V" "Restore track selection" "tracks")
+      (submenu "w" "Project tabs" [
+        (action "c" "New project tab" 40859)
+        (action "n" "Move project tab right" 3243)
+        (picker "o" "Open recent project in new tab" "projects")
+        (action "p" "Move project tab left" 3242)
+        (action "x" "Close project tab" 40860)
+      ])
     ];
 
   windows = [

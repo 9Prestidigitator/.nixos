@@ -78,6 +78,7 @@
         then "beginVisual(${builtins.toJSON visualMode})"
         else "nil"
       }
+      ${builtins.readFile ../_scripts/ui/track-fx.lua}
       ${builtins.readFile ../_scripts/ui/which-key.lua}
     '';
   };

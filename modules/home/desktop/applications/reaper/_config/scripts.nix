@@ -194,11 +194,11 @@ in {
     {
       path = "User/open-track-fx.lua";
       commandId = "RS_open_track_fx";
-      description = "Open FX chain on active track";
+      description = "Open FX chains on selected tracks";
       source = pkgs.writeText "open-track-fx.lua" ''
-        ${trackPrelude}
-        local track = activeTrack()
-        if track then r.TrackFX_Show(track, 0, 1) end
+        for i = 0, reaper.CountSelectedTracks(0) - 1 do
+          reaper.TrackFX_Show(reaper.GetSelectedTrack(0, i), 0, 1)
+        end
       '';
     }
     {
