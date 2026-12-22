@@ -10,7 +10,7 @@
       local r = reaper
       ${trackNavigation}
       local epsilon = 1e-8
-      ${builtins.readFile ../../_scripts/navigation/item-motion.lua}
+      ${builtins.readFile ../_scripts/navigation/item-motion.lua}
       local track = activeTrack()
       if not track then return end
       local target = itemEdge({trackClips(track)}, "${motion}", r.GetCursorPosition(), 1)
@@ -29,7 +29,7 @@
   gridSteps = ''
     local r = reaper
     local epsilon = 1e-8
-    ${builtins.readFile ../../_scripts/navigation/grid-steps.lua}
+    ${builtins.readFile ../_scripts/navigation/grid-steps.lua}
   '';
   gridMotion = mode: direction: let
     name = "grid_${mode}_${direction}";
@@ -40,7 +40,7 @@
     source = pkgs.writeText "${name}.lua" ''
       local mode, direction = "${mode}", "${direction}"
       ${gridSteps}
-      ${builtins.readFile ../../_scripts/navigation/grid-motion.lua}
+      ${builtins.readFile ../_scripts/navigation/grid-motion.lua}
     '';
   };
   gridLeft = gridMotion "move" "left";
@@ -51,7 +51,7 @@
   expandRight = gridMotion "expand" "right";
   expandFineLeft = gridMotion "expand_fine" "left";
   expandFineRight = gridMotion "expand_fine" "right";
-  trackNavigation = builtins.readFile ../../_scripts/navigation/track-navigation.lua;
+  trackNavigation = builtins.readFile ../_scripts/navigation/track-navigation.lua;
   moveTrack = name: direction: extend: {
     path = "User/${name}.lua";
     commandId = "RS_${name}";
@@ -91,7 +91,7 @@
         then "1"
         else "-1"
       }
-      ${builtins.readFile ../../_scripts/navigation/scroll-view.lua}
+      ${builtins.readFile ../_scripts/navigation/scroll-view.lua}
     '';
   };
   scrollDown = scrollView "down";
