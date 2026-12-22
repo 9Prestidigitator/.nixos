@@ -12,18 +12,18 @@
   trackCursor = pkgs.writeText "track-cursor.lua" ''
     local r = reaper
     ${trackNavigation}
-    ${builtins.readFile ../../_scripts/selection/selection-history.lua}
-    ${builtins.readFile ../../_scripts/ui/track-numbers.lua}
-    ${builtins.readFile ../../_scripts/ui/track-cursor.lua}
+    ${builtins.readFile ../_scripts/selection/selection-history.lua}
+    ${builtins.readFile ../_scripts/ui/track-numbers.lua}
+    ${builtins.readFile ../_scripts/ui/track-cursor.lua}
   '';
   editor = pkgs.writeText "reaper-operators.lua" ''
     ${gridSteps}
-    ${builtins.readFile ../../_scripts/navigation/item-motion.lua}
-    ${builtins.readFile ../../_scripts/operators/motions.lua}
+    ${builtins.readFile ../_scripts/navigation/item-motion.lua}
+    ${builtins.readFile ../_scripts/operators/motions.lua}
     ${trackNavigation}
-    ${builtins.readFile ../../_scripts/operators/objects.lua}
-    ${builtins.readFile ../../_scripts/operators/fit-project.lua}
-    ${builtins.readFile ../../_scripts/operators/operators.lua}
+    ${builtins.readFile ../_scripts/operators/objects.lua}
+    ${builtins.readFile ../_scripts/operators/fit-project.lua}
+    ${builtins.readFile ../_scripts/operators/operators.lua}
   '';
   makeMenu = isOperator: name: title: entries: let
     visualMode =
@@ -52,12 +52,12 @@
       local entries = ${lib.generators.toLua {} (sortBindings entries)}
       local shortcutKey = ${
         if name == "global"
-        then ''dofile("${../../_scripts/ui/shortcut-key.lua}")''
+        then ''dofile("${../_scripts/ui/shortcut-key.lua}")''
         else "nil"
       }
       ${lib.optionalString (name == "scripts") ''
         local function loadOverview()
-          return ${lib.generators.toLua {} (sortBindings globalEntries)}, dofile("${../../_scripts/ui/shortcut-key.lua}")
+          return ${lib.generators.toLua {} (sortBindings globalEntries)}, dofile("${../_scripts/ui/shortcut-key.lua}")
         end
       ''}
       local initialCount = ${
@@ -78,7 +78,7 @@
         then "beginVisual(${builtins.toJSON visualMode})"
         else "nil"
       }
-      ${builtins.readFile ../../_scripts/ui/which-key.lua}
+      ${builtins.readFile ../_scripts/ui/which-key.lua}
     '';
   };
 in {

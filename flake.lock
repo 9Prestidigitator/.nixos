@@ -1173,6 +1173,24 @@
         "type": "github"
       }
     },
+    "reaimgui-wayland": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795460209,
+        "narHash": "sha256-68K2G9YwMlJeG4k4TSjuqhZHO+yBhwZqu8K/lmnLzco=",
+        "ref": "refs/pull/39/head",
+        "rev": "44f7187fe2c8bc645c211aa6f617e548d672316c",
+        "shallow": true,
+        "type": "git",
+        "url": "https://codeberg.org/cfillion/reaimgui.git"
+      },
+      "original": {
+        "ref": "refs/pull/39/head",
+        "shallow": true,
+        "type": "git",
+        "url": "https://codeberg.org/cfillion/reaimgui.git"
+      }
+    },
     "reaper-flake": {
       "inputs": {
         "flake-parts": [
@@ -1181,14 +1199,15 @@
         "nixpkgs": [
           "nixpkgs"
         ],
+        "reaimgui-wayland": "reaimgui-wayland",
         "wdl": "wdl"
       },
       "locked": {
-        "lastModified": 1797835446,
-        "narHash": "sha256-cx+a4n5YtIOlqFBkW/gPG3zgG0NvaePg/xF3f7elLUk=",
+        "lastModified": 1797880540,
+        "narHash": "sha256-OE6PuILXSG4SY7QDx6IcBerxrR+eMhZOnZHkBDo0Ca8=",
         "owner": "9Prestidigitator",
         "repo": "reaper-flake",
-        "rev": "2649af0a25ccf1aba9d0f4db49e63f23eae52c23",
+        "rev": "dda37afaaa6bac81e70079d115469ed897423c41",
         "type": "github"
       },
       "original": {

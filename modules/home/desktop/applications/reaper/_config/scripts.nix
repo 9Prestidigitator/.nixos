@@ -3,12 +3,12 @@
   pkgs,
   ...
 }: let
-  trackNavigation = builtins.readFile ../_scripts/navigation/track-navigation.lua;
+  trackNavigation = builtins.readFile ./_scripts/navigation/track-navigation.lua;
   trackPrelude = ''
     local r = reaper
     ${trackNavigation}
   '';
-  itemAtCursor = trackPrelude + builtins.readFile ../_scripts/items/item-at-cursor.lua;
+  itemAtCursor = trackPrelude + builtins.readFile ./_scripts/items/item-at-cursor.lua;
 
   trackToggle = mode: exclusive: let
     name = "toggle_${lib.optionalString exclusive "exclusive_"}${mode}";
@@ -19,7 +19,7 @@
     source = pkgs.writeText "${name}.lua" ''
       ${trackPrelude}
       local mode, exclusive = "${mode}", ${lib.boolToString exclusive}
-      ${builtins.readFile ../_scripts/tracks/toggle-mute-solo.lua}
+      ${builtins.readFile ./_scripts/tracks/toggle-mute-solo.lua}
     '';
   };
 
@@ -78,7 +78,7 @@
     extension = "tar.gz";
     hash = "sha256-QyifvGZC6ZamKkiFwBRlW+i1kCaLtsZEyG1bcZDXfM0=";
   };
-  projectConverter = import ../_scripts/export/dawproject/project-converter.nix {inherit pkgs;};
+  projectConverter = import ./_scripts/export/dawproject/project-converter.nix {inherit pkgs;};
   exportProject = mode: {
     path = "User/export-${mode}.lua";
     commandId = "RS_export_${mode}";
@@ -89,12 +89,12 @@
     source = pkgs.writeText "export-${mode}.lua" ''
       local mode = "${mode}"
       local writer = "${projectConverter}"
-      ${builtins.readFile ../_scripts/export/dawproject/export-dawproject.lua}
+      ${builtins.readFile ./_scripts/export/dawproject/export-dawproject.lua}
     '';
   };
   exportLogic = pkgs.writeShellScript "export-logic" ''
     export PYTHONPATH=${logicWriter}
-    exec ${lib.getExe pkgs.python3} -sB ${../_scripts/export/logic/export-logic.py} "$@"
+    exec ${lib.getExe pkgs.python3} -sB ${./_scripts/export/logic/export-logic.py} "$@"
   '';
 in {
   programs.reaper.actions.scripts = [
@@ -106,31 +106,31 @@ in {
       path = "User/reveal-item-source.lua";
       commandId = "RS_reveal_item_source";
       description = "Reveal item source in file manager";
-      source = pkgs.writeText "reveal-item-source.lua" (itemAtCursor + builtins.readFile ../_scripts/items/reveal-item-source.lua);
+      source = pkgs.writeText "reveal-item-source.lua" (itemAtCursor + builtins.readFile ./_scripts/items/reveal-item-source.lua);
     }
     {
       path = "User/select-track-items.lua";
       commandId = "RS_select_track_items";
       description = "Select all items on selected visible tracks";
-      source = pkgs.writeText "select-track-items.lua" (trackPrelude + builtins.readFile ../_scripts/selection/select-track-items.lua);
+      source = pkgs.writeText "select-track-items.lua" (trackPrelude + builtins.readFile ./_scripts/selection/select-track-items.lua);
     }
     {
       path = "User/clear-loop.lua";
       commandId = "RS_clear_loop";
       description = "Clear item selection, then loop points";
-      source = pkgs.writeText "clear-loop.lua" (builtins.readFile ../_scripts/selection/clear-loop.lua);
+      source = pkgs.writeText "clear-loop.lua" (builtins.readFile ./_scripts/selection/clear-loop.lua);
     }
     {
       path = "User/reset-selection.lua";
       commandId = "RS_reset_selection";
       description = "Clear all selections except loop points";
-      source = pkgs.writeText "reset-selection.lua" (builtins.readFile ../_scripts/selection/reset-selection.lua);
+      source = pkgs.writeText "reset-selection.lua" (builtins.readFile ./_scripts/selection/reset-selection.lua);
     }
     {
       path = "User/clear-selection.lua";
       commandId = "RS_clear_selection";
       description = "Clear time selection, keep active track, then clear tracks";
-      source = pkgs.writeText "clear-selection.lua" (trackPrelude + builtins.readFile ../_scripts/selection/clear-selection.lua);
+      source = pkgs.writeText "clear-selection.lua" (trackPrelude + builtins.readFile ./_scripts/selection/clear-selection.lua);
     }
     {
       path = "User/last-track.lua";
@@ -158,13 +158,13 @@ in {
       path = "User/zoom-center.lua";
       commandId = "RS_zoom_center";
       description = "Toggle zoom center between mouse and edit/play cursor";
-      source = pkgs.writeText "zoom-center.lua" (builtins.readFile ../_scripts/ui/zoom-center.lua);
+      source = pkgs.writeText "zoom-center.lua" (builtins.readFile ./_scripts/ui/zoom-center.lua);
     }
     {
       path = "User/insert-midi.lua";
       commandId = "RS_insert_midi";
       description = "Insert MIDI items on selected tracks";
-      source = pkgs.writeText "insert-midi.lua" (trackPrelude + builtins.readFile ../_scripts/items/insert-midi.lua);
+      source = pkgs.writeText "insert-midi.lua" (trackPrelude + builtins.readFile ./_scripts/items/insert-midi.lua);
     }
     {
       path = "User/edit-midi-at-cursor.lua";
@@ -189,7 +189,7 @@ in {
       path = "User/group-tracks.lua";
       commandId = "RS_group_tracks";
       description = "Group selected tracks under a compact, height-locked parent";
-      source = ../_scripts/tracks/group-tracks.lua;
+      source = ./_scripts/tracks/group-tracks.lua;
     }
     {
       path = "User/open-track-fx.lua";
@@ -205,7 +205,7 @@ in {
       path = "User/open-project-directory.lua";
       commandId = "RS_open_project_directory";
       description = "Open project directory in the system file manager";
-      source = pkgs.writeText "open-project-directory.lua" (builtins.readFile ../_scripts/project/open-project-directory.lua);
+      source = pkgs.writeText "open-project-directory.lua" (builtins.readFile ./_scripts/project/open-project-directory.lua);
     }
 
     {
@@ -214,7 +214,7 @@ in {
       description = "Separate selected audio item into six stems";
       source = pkgs.writeText "separate-stems.lua" ''
         local worker = "${stemWorker}"
-        ${builtins.readFile ../_scripts/audio/separate-stems.lua}
+        ${builtins.readFile ./_scripts/audio/separate-stems.lua}
       '';
     }
 
@@ -226,14 +226,14 @@ in {
       description = "Export Logic Pro project with rendered tracks";
       source = pkgs.writeText "export-logic.lua" ''
         local writer = "${exportLogic}"
-        ${builtins.readFile ../_scripts/export/logic/export-logic.lua}
+        ${builtins.readFile ./_scripts/export/logic/export-logic.lua}
       '';
     }
     {
       path = "User/render-di.lua";
       commandId = "RS_render_di";
       description = "Render selected tracks as dry DIs";
-      source = ../_scripts/audio/render-di.lua;
+      source = ./_scripts/audio/render-di.lua;
     }
     {
       path = "User/copy-track-color.lua";
@@ -249,13 +249,13 @@ in {
       path = "User/paste-track-color.lua";
       commandId = "RS_paste_track_color";
       description = "Paste color to selected tracks";
-      source = pkgs.writeText "paste-track-color.lua" (trackPrelude + builtins.readFile ../_scripts/tracks/paste-track-color.lua);
+      source = pkgs.writeText "paste-track-color.lua" (trackPrelude + builtins.readFile ./_scripts/tracks/paste-track-color.lua);
     }
     {
       path = "User/track-color-span.lua";
       commandId = "RS_track_color_span";
       description = "Color tracks between selected endpoints";
-      source = ../_scripts/tracks/track-color-span.lua;
+      source = ./_scripts/tracks/track-color-span.lua;
     }
   ];
 }
