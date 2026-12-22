@@ -4,7 +4,7 @@ return function(key)
   local ctrl, shift, alt = mods & 4 ~= 0, mods & 8 ~= 0, mods & 16 ~= 0
   if key == 27 then return ctrl and "C-Esc" or shift and "S-Esc" or nil end
   if key == 8 and not ctrl then return end
-  if key == 9 then return "Tab" end
+  if key == 9 then return ctrl and (shift and "C-S-Tab" or "C-Tab") or "Tab" end
   if key == 26163 then return "F3" end
   if key >= 1 and key <= 26 then
     key, ctrl = key + 64, true

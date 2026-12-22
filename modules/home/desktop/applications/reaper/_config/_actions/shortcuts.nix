@@ -31,6 +31,8 @@
       (bind "C-Esc" "Reset selections" "_RS_reset_selection")
       (bind "S-Esc" "Clear items or loop" "_RS_clear_loop")
       (bind "Tab" "Cycle folder state" 1042)
+      (bind "C-Tab" "Next project tab" 40861)
+      (bind "C-S-Tab" "Previous project tab" 40862)
       (bind "%" "Toggle repeat" 1068)
       (bind "p" "Paste" 40058)
       (bind "u" "Undo" 40029)
@@ -73,6 +75,7 @@
       {
         Esc = "Escape";
         S-Esc = "Shift+Escape";
+        S-Tab = "Shift+Tab";
         Wheel = "Mousewheel";
       }.${
         key

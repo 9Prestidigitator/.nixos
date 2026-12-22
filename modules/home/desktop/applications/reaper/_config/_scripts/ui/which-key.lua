@@ -30,13 +30,7 @@ local function visible()
   return counted(entries)
 end
 local homeRowKeys = "asdfghjklqwertyuiopzxcvbnm"
-local formats = {VST=true, VST3=true, CLAP=true, JS=true, LV2=true, AU=true, DX=true}
-
-local function fxLabel(name)
-  local format, rest = name:match("^([%w]+):%s*(.+)$")
-  if format and formats[(format:gsub("i$", ""))] then return rest, format end
-  return name, nil
-end
+local moving
 
 local function templates(items, folder)
   local dir = r.GetResourcePath() .. "/TrackTemplates/" .. folder
@@ -62,11 +56,31 @@ end
 
 local function candidates(kind)
   local items = {}
-  local track = activeTrack()
-  local trackFX = kind == "fx" or kind == "bypass" or kind == "offline" or kind == "delete"
-  if (trackFX or kind == "plugins") and not track then return items, "Select a track first." end
+  local trackFX = kind == "fx" or kind == "bypass" or kind == "offline" or kind == "delete" or kind == "move"
+  if (trackFX or kind == "plugins") and r.CountSelectedTracks(0) == 0 then
+    return items, "Select a track first."
+  end
 
-  if kind == "templates" then
+  if kind == "projects" then
+    local ini = io.open(r.get_ini_file(), "r")
+    if not ini then return items, "Cannot read recent projects." end
+    local recent = false
+    for line in ini:lines() do
+      if line:sub(1, 1) == "[" then
+        if recent then break end
+        recent = line == "[Recent]"
+      elseif recent then
+        local index, path = line:match("^recent(%d+)=(.+)$")
+        if path and r.file_exists(path) then
+          local folder, name = path:match("^(.*)/([^/]+)$")
+          local label = name and (name .. "  ·  " .. folder) or path
+          items[#items + 1] = {label = label, project = path, recent = tonumber(index)}
+        end
+      end
+    end
+    ini:close()
+    table.sort(items, function(a, b) return a.recent > b.recent end)
+  elseif kind == "templates" then
     templates(items, "")
   elseif kind == "plugins" then
     local i = 0
@@ -79,16 +93,8 @@ local function candidates(kind)
       i = i + 1
     end
   elseif trackFX then
-    for index = 0, r.TrackFX_GetCount(track) - 1 do
-      local _, name = r.TrackFX_GetFXName(track, index, "")
-      local status = ""
-      if r.TrackFX_GetOffline(track, index) then status = " [offline]"
-      elseif not r.TrackFX_GetEnabled(track, index) then status = " [bypassed]" end
-      items[#items + 1] = {
-        label = fxLabel(name), status = status, track = track,
-        guid = r.TrackFX_GetFXGUID(track, index),
-      }
-    end
+    local message = fxCandidates(items, kind)
+    if message then return items, message end
   else
     for index = 0, r.CountTracks(0) - 1 do
       local tr = r.GetTrack(0, index)
@@ -107,8 +113,8 @@ local function candidates(kind)
     item.index = i - 1
     item.letters = item.label:lower():gsub(numbered and "[^a-z]" or "[^a-z0-9]", "")
   end
-  local empty = {fx="This track has no FX.", tracks="No tracks in project.",
-    plugins="No installed FX found.", templates="No track templates found."}
+  local empty = {fx="No FX on selected tracks.", tracks="No tracks in project.",
+    projects="No recent projects found.", plugins="No installed FX found.", templates="No track templates found."}
   return items, trackFX and empty.fx or empty[kind]
 end
 
@@ -158,27 +164,16 @@ local function centerTrack(track)
 end
 
 local function choose(item)
-  if not r.ValidatePtr2(0, item.track, "MediaTrack*") then return end
+  if item.project then
+    local current = r.EnumProjects(-1)
+    r.Main_OnCommand(41929, 0) -- New tab without the default project template
+    if r.EnumProjects(-1) ~= current then r.Main_openProject(item.project) end
+    return
+  end
   if picker == "tracks" then
-    centerTrack(item.track)
-  elseif r.TrackFX_GetFXGUID(item.track, item.index) ~= item.guid then
-    r.ShowMessageBox("The FX chain changed. Choose the plugin again.", title, 0)
-  elseif picker == "bypass" then
-    r.TrackFX_SetEnabled(item.track, item.index, not r.TrackFX_GetEnabled(item.track, item.index))
-    r.Undo_OnStateChange("Toggle bypass: " .. item.label)
-  elseif picker == "offline" then
-    r.TrackFX_SetOffline(item.track, item.index, not r.TrackFX_GetOffline(item.track, item.index))
-    r.Undo_OnStateChange("Toggle offline: " .. item.label)
-  elseif picker == "delete" then
-    if r.TrackFX_Delete(item.track, item.index) then
-      r.Undo_OnStateChange("Delete FX: " .. item.label)
-    end
-  elseif r.TrackFX_GetFloatingWindow(item.track, item.index) then
-    r.TrackFX_Show(item.track, item.index, 2)
-  elseif r.TrackFX_GetChainVisible(item.track) == item.index then
-    r.TrackFX_Show(item.track, item.index, 0)
+    if r.ValidatePtr2(0, item.track, "MediaTrack*") then centerTrack(item.track) end
   else
-    r.TrackFX_Show(item.track, item.index, 3)
+    applyFX(item, picker)
   end
 end
 
@@ -219,6 +214,9 @@ local function execute(entry)
     return
   end
 
+  if entry.command == "_S&M_COPYFXCHAIN5" and r.CountSelectedTracks(0) ~= 1 then
+    return r.ShowMessageBox("Select exactly one track to yank its FX chain.", title, 0)
+  end
   if entry.command then
     local id = tonumber(entry.command) or reaper.NamedCommandLookup(entry.command)
     if id > 0 then
@@ -233,17 +231,7 @@ local function execute(entry)
     return
   end
 
-  if entry.fx then
-    local track = activeTrack()
-    if not track then
-      reaper.ShowMessageBox("Select a track first.", title, 0)
-    elseif reaper.TrackFX_AddByName(track, entry.fx, false, -1) < 0 then
-      reaper.ShowMessageBox("Could not add " .. entry.fx, title, 0)
-    else
-      reaper.Undo_OnStateChange("Add " .. entry.label)
-    end
-    return
-  end
+  if entry.fx then return addFX(entry) end
 
   local path = reaper.GetResourcePath() .. "/TrackTemplates/" .. entry.file
   if reaper.file_exists(path) then
@@ -363,7 +351,9 @@ local function header(total, right)
     end
   end
   local info
-  if prefix or digits ~= "" then
+  if moving then
+    info = "k up    j down    Enter done"
+  elseif prefix or digits ~= "" then
     info = "×" .. count()
   elseif visual then
     info = visual.side()
@@ -405,7 +395,9 @@ local function draw()
       text("/", 3, colors.muted, 30, y, 39, 1)
     end
     local split = left + (shortcutKey and 68 or divider)
-    text(entry.key, 2, colors.key, left + (numbered and 43 or 3), y, split - 3, 1)
+    local key = entry.key
+    if moving then key = entry.targets[1].guid == moving.guid and ">" or "" end
+    text(key, 2, colors.key, left + (numbered and 43 or 3), y, split - 3, 1)
 
     local branch = entry.children or entry.picker
     local label = (branch and "+ " or "") .. entry.label
@@ -427,7 +419,7 @@ local function draw()
   gfx.line(12, bottom, right, bottom)
   local y = bottom + 4
   text("Esc", 3, colors.label, 12, y, 44)
-  text(visual and "Done" or "Cancel", 3, colors.muted, 43, y, 98)
+  text((visual or moving) and "Done" or "Cancel", 3, colors.muted, 43, y, 98)
   if shortcutKey then
     text("Press a key or click a row    ·    + menu    ·    C Ctrl    A Alt    S Shift", 3, colors.muted, 112, y, right)
   end
@@ -492,6 +484,20 @@ local function handle(key)
     closeMenu()
     return true
   end
+  if moving then
+    if key == 13 then closeMenu(); return true end
+    if key ~= 106 and key ~= 107 then return end
+    if r.CountSelectedTracks(0) ~= 1 or not validFX(moving) then closeMenu(); return true end
+    local dest = moving.index + (key == 106 and 1 or -1)
+    if dest < 0 or dest >= r.TrackFX_GetCount(moving.track) then return end
+    r.TrackFX_CopyToTrack(moving.track, moving.index, moving.track, dest, true)
+    moving.index = dest
+    r.Undo_OnStateChange("Move plugin")
+    entries = candidates("move")
+    numbered = false
+    page = math.floor(dest / pageSize)
+    return
+  end
   -- gfx reports Ctrl+h as Backspace and Alt+letters as 256 + uppercase ASCII.
   local mods = gfx.mouse_cap or 0
   local chord
@@ -546,8 +552,16 @@ local function handle(key)
       end
     end
     if #matches == 1 then
-      closeMenu()
       local item = matches[1]
+      if picker == "move" then
+        moving = item.targets[1]
+        if r.CountSelectedTracks(0) ~= 1 or not validFX(moving) then closeMenu(); return true end
+        entries = candidates("move")
+        history, numbered = {}, false
+        page = math.floor(moving.index / pageSize)
+        return
+      end
+      closeMenu()
       if item.file or item.fx then
         item.count = pickerCount
         run(item)
