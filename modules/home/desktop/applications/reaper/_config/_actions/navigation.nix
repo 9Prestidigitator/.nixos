@@ -1,9 +1,7 @@
 {
   lib,
   pkgs,
-  bindings,
 }: let
-  inherit (bindings) action repeatable;
   itemMotion = motion: description: {
     inherit description;
     path = "User/item-${motion}.lua";
@@ -71,6 +69,16 @@
       if destination ~= index then focusTrack(r.GetTrack(0, destination), ${lib.boolToString extend}) end
     '';
   };
+  viewTrack = edge: {
+    path = "User/track-${edge}.lua";
+    commandId = "RS_track_${edge}";
+    description = "Go to ${edge} visible track";
+    source = pkgs.writeText "track-${edge}.lua" ''
+      local r = reaper
+      ${trackNavigation}
+      focusViewTrack("${edge}", 1)
+    '';
+  };
   scrollView = direction: {
     path = "User/scroll-${direction}.lua";
     commandId = "RS_scroll_${direction}";
@@ -94,25 +102,11 @@
   extendUp = moveTrack "extend_up" "trackUp" true;
 in {
   inherit trackNavigation gridSteps previousEnd fineLeft fineRight expandLeft expandRight expandFineLeft expandFineRight;
-  motions = map repeatable [
-    (action "b" "Previous item" "_${previousItem.commandId}")
-    (action "B" "Previous group start" "_${previousGroup.commandId}")
-    (action "C-e" "Scroll view down" "_${scrollDown.commandId}")
-    (action "C-y" "Scroll view up" "_${scrollUp.commandId}")
-    (action "e" "Item end" "_${itemEnd.commandId}")
-    (action "E" "Group end" "_${endingGroup.commandId}")
-    (action "h" "Grid left" "_${gridLeft.commandId}")
-    (action "H" "Back one measure" 40840)
-    (action "j" "Next track" "_${nextTrack.commandId}")
-    (action "J" "Extend selection down" "_${extendDown.commandId}")
-    (action "k" "Previous track" "_${previousTrack.commandId}")
-    (action "K" "Extend selection up" "_${extendUp.commandId}")
-    (action "l" "Grid right" "_${gridRight.commandId}")
-    (action "L" "Forward one measure" 40839)
-    (action "w" "Next item" "_${nextItem.commandId}")
-    (action "W" "Next group start" "_${nextGroup.commandId}")
-  ];
+  inherit previousItem previousGroup itemEnd endingGroup nextItem nextGroup gridLeft gridRight;
+  inherit nextTrack previousTrack extendDown extendUp scrollDown scrollUp;
   scripts = [
+    (viewTrack "top")
+    (viewTrack "bottom")
     scrollDown
     scrollUp
     nextTrack
