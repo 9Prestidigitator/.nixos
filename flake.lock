@@ -1227,11 +1227,11 @@
         "yabridge": "yabridge"
       },
       "locked": {
-        "lastModified": 1797911283,
-        "narHash": "sha256-FyCJqZBA4liFPLtQwJlYw4MBG7SnNRMIjqKRpWj4Gv8=",
+        "lastModified": 1797925109,
+        "narHash": "sha256-8n/UxyLPOg0M6fyJ09oSMjdaoQo9o+GgfFLc5Ahz9Es=",
         "owner": "9Prestidigitator",
         "repo": "reaper-flake",
-        "rev": "7090e4dc703c19961eab070fc00acba3bd693284",
+        "rev": "789646fab955d9390bd325927787f7199a6c3c42",
         "type": "github"
       },
       "original": {
