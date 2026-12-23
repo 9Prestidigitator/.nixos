@@ -9,24 +9,26 @@
     imports = with self.homeModules; [
       self.userModules.max.homeModule
 
-      plasma
+      noctalia
+      niri
 
       fish
       neovim
       direnv
       fastfetch
-      mpd
-      bluetooth
-
-      stylix
 
       ghostty
-      dolphin
+      nautilus
       steam
       reaper
+      yabridge
       mpv
       spotify
       discord
+      bluetooth
+      mpd
+
+      stylix
     ];
 
     programs.ssh.settings = {

@@ -21,6 +21,7 @@
       nautilus
       steam
       reaper
+      yabridge
       mpv
       spotify
       discord

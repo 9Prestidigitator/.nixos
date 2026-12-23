@@ -7,8 +7,9 @@
     modules = with self.nixosModules; [
       self.userModules.max.nixosModule
 
-      plasma
-      plasma-path-fix
+      noctalia-greeter
+      noctalia
+      niri
 
       brave
       vimium
