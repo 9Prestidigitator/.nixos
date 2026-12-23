@@ -87,6 +87,14 @@
         flake-parts.follows = "flake-parts";
       };
     };
+    yabridge-flake = {
+      url = "github:9Prestidigitator/yabridge-flake";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        flake-parts.follows = "flake-parts";
+        home-manager.follows = "home-manager";
+      };
+    };
 
     mangowm = {
       url = "github:mangowm/mango";

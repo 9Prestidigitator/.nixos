@@ -408,28 +408,6 @@
         "type": "github"
       }
     },
-    "home-manager_4": {
-      "inputs": {
-        "nixpkgs": [
-          "reaper-flake",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796054176,
-        "narHash": "sha256-x/SIRUpSU0EhjeubHPUexVVUCHiPXn2sgLF+W106x8M=",
-        "owner": "nix-community",
-        "repo": "home-manager",
-        "rev": "8427ce843886296bcba163ed3c6ed4368a676362",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-community",
-        "ref": "release-26.05",
-        "repo": "home-manager",
-        "type": "github"
-      }
-    },
     "import-tree": {
       "locked": {
         "lastModified": 1788467110,
@@ -1218,20 +1196,18 @@
         "flake-parts": [
           "flake-parts"
         ],
-        "home-manager": "home-manager_4",
         "nixpkgs": [
           "nixpkgs"
         ],
         "reaimgui-wayland": "reaimgui-wayland",
-        "wdl": "wdl",
-        "yabridge": "yabridge"
+        "wdl": "wdl"
       },
       "locked": {
-        "lastModified": 1797925109,
-        "narHash": "sha256-8n/UxyLPOg0M6fyJ09oSMjdaoQo9o+GgfFLc5Ahz9Es=",
+        "lastModified": 1797992024,
+        "narHash": "sha256-ITmPyqTequSHd//UEYHYST6oY/ZWszAxglAZk/MGROg=",
         "owner": "9Prestidigitator",
         "repo": "reaper-flake",
-        "rev": "789646fab955d9390bd325927787f7199a6c3c42",
+        "rev": "850a93883e8c34ffa192dd8352322e0835948482",
         "type": "github"
       },
       "original": {
@@ -1273,7 +1249,8 @@
         "stoney-kernel": "stoney-kernel",
         "stylix": "stylix",
         "umbriel": "umbriel",
-        "wrappers": "wrappers"
+        "wrappers": "wrappers",
+        "yabridge-flake": "yabridge-flake"
       }
     },
     "rust-analyzer-src": {
@@ -1848,6 +1825,33 @@
         "owner": "robbert-vdh",
         "ref": "master",
         "repo": "yabridge",
+        "type": "github"
+      }
+    },
+    "yabridge-flake": {
+      "inputs": {
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "home-manager": [
+          "home-manager"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "yabridge": "yabridge"
+      },
+      "locked": {
+        "lastModified": 1797991784,
+        "narHash": "sha256-mHhmzv1XkB5CG642ErAPKFvj6lXObLQklqy8p4HWlGQ=",
+        "owner": "9Prestidigitator",
+        "repo": "yabridge-flake",
+        "rev": "3e378395062adc12d30de2bbc20ff6ffd0416a24",
+        "type": "github"
+      },
+      "original": {
+        "owner": "9Prestidigitator",
+        "repo": "yabridge-flake",
         "type": "github"
       }
     }
