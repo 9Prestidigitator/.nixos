@@ -478,11 +478,11 @@
         "scenefx": "scenefx"
       },
       "locked": {
-        "lastModified": 1797955812,
-        "narHash": "sha256-rglJ+GQM/kH39sgmcjjlz5ypDb7DBJkHFzsNZEC4Gqs=",
+        "lastModified": 1797986947,
+        "narHash": "sha256-eMcestJr6Jetbsd0wtJa7ccBYDlRPXpOEWbkrtVcynY=",
         "owner": "mangowm",
         "repo": "mango",
-        "rev": "8617ab2bc23e281fe437c77add8d936a1063a6c2",
+        "rev": "becb5ef94976566aacf34bf4d2780b27dc852e73",
         "type": "github"
       },
       "original": {
@@ -1646,11 +1646,11 @@
         "xdg-desktop-portal-umbriel": "xdg-desktop-portal-umbriel"
       },
       "locked": {
-        "lastModified": 1797969800,
-        "narHash": "sha256-2LG//T4mRW2efsh1j3JtGaGwL4vvJE7pEy/DersrAg8=",
+        "lastModified": 1797985316,
+        "narHash": "sha256-VNFhIosMEtl6HC85Cx6Tv5tXP0PuxiebYLVw5BBvmSk=",
         "ref": "refs/heads/main",
-        "rev": "3083c0b02b5bae046ba4112cd1e453ab8b9db736",
-        "revCount": 2044,
+        "rev": "1a37972e1cef7e174cfb6ac561b09521b0f55502",
+        "revCount": 2046,
         "type": "git",
         "url": "https://github.com/noctalia-dev/umbriel"
       },
