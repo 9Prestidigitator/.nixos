@@ -1,8 +1,4 @@
-local tracks = {}
-for i = 0, r.CountSelectedTracks(0) - 1 do
-  local track = r.GetSelectedTrack(0, i)
-  if visibleTrack(track) then tracks[#tracks + 1] = track end
-end
+local tracks = selectedVisibleTracks()
 if #tracks == 0 then return end
 
 local start, finish = r.GetSet_LoopTimeRange(false, false, 0, 0, false)

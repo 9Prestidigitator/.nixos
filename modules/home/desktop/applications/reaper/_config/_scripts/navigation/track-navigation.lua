@@ -12,6 +12,15 @@ local function visibleTrack(track)
   return track and r.IsTrackVisible(track, false) and visibleParent(track) == track
 end
 
+local function selectedVisibleTracks()
+  local tracks = {}
+  for i = 0, r.CountSelectedTracks(0) - 1 do
+    local track = r.GetSelectedTrack(0, i)
+    if visibleTrack(track) then tracks[#tracks + 1] = track end
+  end
+  return tracks
+end
+
 local function activeTrack()
   local track = r.GetLastTouchedTrack()
   if track and track ~= r.GetMasterTrack(0) and r.IsTrackSelected(track) and visibleTrack(track) then

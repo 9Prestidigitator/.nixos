@@ -34,7 +34,7 @@
     (picker "b" "Toggle FX bypass" "bypass")
     (picker "d" "Toggle FX offline" "offline")
     (picker "D" "Delete FX" "delete")
-    (action "f" "Open track FX chain" "_RS_open_track_fx")
+    (action "f" "Open selected FX chains" "_RS_open_track_fx")
     (submenu "i" "Insert plugin" insertPlugin)
     (picker "m" "Move plugin" "move")
     (picker "o" "Toggle Track FX Windows" "fx")
@@ -60,11 +60,11 @@
   ];
 
   items = whichKey "items" "Items" [
-    (action "e" "Edit MIDI item at cursor" "_RS_edit_midi_at_cursor")
+    (action "e" "Edit MIDI items at cursor" "_RS_edit_midi_at_cursor")
     (action "m" "Insert MIDI on selected tracks" "_RS_insert_midi")
     (action "p" "Selected item properties" 40009)
     (action "P" "Item properties at playhead" "_RS_item_properties_at_playhead")
-    (action "s" "Split at playhead" 40012)
+    (action "s" "Split at playhead" "_RS_split_at_playhead")
     (action "x" "Reveal item source in file manager" "_RS_reveal_item_source")
   ];
 
@@ -121,7 +121,7 @@
   ];
 
   record = whichKey "record" "Record" [
-    (action "a" "Toggle Arm Track" 9)
+    (action "a" "Toggle arm on selected tracks" 9)
     (action "g" "Normal recording" 40252)
     (action "r" "Record" 1013)
     (action "t" "Time selection auto-punch" 40076)

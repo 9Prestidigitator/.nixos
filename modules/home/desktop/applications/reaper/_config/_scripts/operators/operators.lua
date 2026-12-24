@@ -108,37 +108,43 @@ local function copyTracks(targets)
   r.UpdateArrange()
 end
 
--- Doubled operators count tracks. Vertical motions include both endpoints.
-local function trackOperation(operator, motion, count, counted)
+-- An explicit count or direction defines a range from the track cursor.
+-- Otherwise dd and yy use the exact selection, preserving gaps.
+local function trackTargets(motion, count, counted)
+  if motion == "currentTrack" and not counted then return selectedVisibleTracks() end
   local track = activeTrack()
-  if not track then return end
+  if not track then return {} end
   local current = trackIndex(track)
   local destination = motion == "currentTrack"
     and trackDestination(current, "trackDown", count - 1)
     or trackDestination(current, motion, count, counted)
-  if destination == current and (motion == "trackUp" or motion == "trackDown") then return end
-  local first, last = math.min(current, destination), math.max(current, destination)
-
-  -- Confirm the entire range before changing selection, clipboard or undo history.
-  local targets, occupied = {}, 0
-  for i = first, last do
+  if destination == current and (motion == "trackUp" or motion == "trackDown") then return {} end
+  local targets = {}
+  for i = math.min(current, destination), math.max(current, destination) do
     local candidate = r.GetTrack(0, i)
-    if visibleTrack(candidate) then
-      targets[#targets + 1] = candidate
-      if operator == "delete" and hasTrackContent(candidate) then occupied = occupied + 1 end
-    end
+    if visibleTrack(candidate) then targets[#targets + 1] = candidate end
   end
+  return targets
+end
+
+local function trackOperation(operator, targets)
+  if #targets == 0 then return end
   if operator == "yank" then return copyTracks(targets) end
+  local first = trackIndex(targets[1])
+  local occupied = 0
+  for _, track in ipairs(targets) do
+    if hasTrackContent(track) then occupied = occupied + 1 end
+  end
   if occupied > 0 then
-    local message = first == last
+    local message = #targets == 1
       and ("Cut track %d? It has media, FX or automation."):format(first + 1)
-      or ("Cut visible tracks %d through %d?\n\n%d of %d tracks have content."):format(first + 1, last + 1, occupied, #targets)
+      or ("Cut %d tracks?\n\n%d have media, FX or automation."):format(#targets, occupied)
     if r.ShowMessageBox(message, "Confirm track cut", 4) ~= 6 then return end
   end
 
   r.Undo_BeginBlock2(0)
   detachPartialFolders(targets)
-  r.SetOnlyTrackSelected(track)
+  r.SetOnlyTrackSelected(targets[1])
   for _, target in ipairs(targets) do r.SetTrackSelected(target, true) end
   r.Main_OnCommand(40210, 0) -- Copy tracks before removing them.
   r.Main_OnCommand(40005, 0)
@@ -153,17 +159,14 @@ local function operate(operator, entry, count, counted)
   local motion = entry.motion
   if entry.verticalOnly then
     -- A track-only selection must never edit a pre-existing time or loop range.
-    if operator ~= "yank" then return end
-    local tracks = {}
-    for i = 0, r.CountSelectedTracks(0) - 1 do
-      local track = r.GetSelectedTrack(0, i)
-      if visibleTrack(track) then tracks[#tracks + 1] = track end
+    if operator == "yank" or operator == "delete" then
+      return trackOperation(operator, selectedVisibleTracks())
     end
-    return copyTracks(tracks)
+    return
   end
   if (operator == "delete" or operator == "yank") and (motion == "currentTrack" or motion == "trackUp" or motion == "trackDown"
       or motion == "trackFirst" or motion == "trackLast") then
-    return trackOperation(operator, motion, count, counted)
+    return trackOperation(operator, trackTargets(motion, count, counted))
   end
   r.PreventUIRefresh(1)
   local editing = false

@@ -93,8 +93,8 @@
         [
           (motion op.key (
             if op.key == "d"
-            then "Cut current track"
-            else "Copy current track"
+            then "Cut selected tracks"
+            else "Copy selected tracks"
           ) "currentTrack")
         ]
         ++ tracks
