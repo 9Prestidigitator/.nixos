@@ -85,7 +85,7 @@ local function focusTrack(track, extend)
   r.UpdateArrange()
 end
 
--- Count visible track panels from either edge without scrolling a partial row.
+-- Count only entire rows, including any envelope lanes, without scrolling.
 local function focusViewTrack(edge, count)
   if not r.JS_Window_GetScrollInfo then return end
   local view = r.JS_Window_FindChildByID(r.GetMainHwnd(), 1000)
@@ -97,8 +97,8 @@ local function focusViewTrack(edge, count)
   for i = 0, r.CountTracks(0) - 1 do
     local track = r.GetTrack(0, i)
     local y = r.GetMediaTrackInfo_Value(track, "I_TCPY")
-    local h = r.GetMediaTrackInfo_Value(track, "I_TCPH")
-    if h > 0 and y < height and y + h > 0 and visibleTrack(track) then
+    local h = r.GetMediaTrackInfo_Value(track, "I_WNDH")
+    if h > 0 and y >= 0 and y + h <= height and visibleTrack(track) then
       rows[#rows + 1] = track
     end
   end

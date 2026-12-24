@@ -277,46 +277,55 @@ local function height(rows)
   return headerHeight + padding * 2 + rows * rowHeight + footerHeight
 end
 
-local deadline, hadFocus, window, lastRows
+local deadline, window, lastRows
+local function resize(rows, width)
+  if not window or not r.JS_Window_IsWindow(window) then return false end
+  local ok, x, y, right, bottom = r.JS_Window_GetRect(window)
+  if not ok then return false end
+  local w = math.abs(right - x) + (width and width - gfx.w or 0)
+  local h = math.abs(bottom - y) + height(rows) - gfx.h
+  r.JS_Window_Resize(window, w, h)
+  lastRows = rows
+  return true
+end
+
 local function start(kind)
   picker = kind
   if picker then
     local message
     entries, message = candidates(kind)
     if #entries == 0 then
+      if lastRows then gfx.quit() end
       r.ShowMessageBox(message, title, 0)
       return false
     end
     hints(entries)
   end
   local name = "REAPER which-key - " .. title
-  lastRows = math.ceil(menuRows(entries) / columns)
+  local rows = math.ceil(menuRows(entries) / columns)
+  if lastRows then
+    -- Keep the focused window and its input queue when entering a picker.
+    if resize(rows, 480) then
+      r.JS_Window_SetTitle(window, name)
+    else
+      pageSize = math.min(pageSize, lastRows)
+    end
+    return true
+  end
+  lastRows = rows
   gfx.init(name, shortcutKey and columns * 320 or picker and 480 or 316, height(lastRows))
   window = r.JS_Window_Resize and r.JS_Window_Find(name, true)
   gfx.setfont(1, fontFace, 17)
   gfx.setfont(2, fontFace, 17, string.byte("b"))
   gfx.setfont(3, fontFace, 15)
-  deadline, hadFocus = r.time_precise() + 1, false
+  deadline = r.time_precise() + 1
   return true
-end
-
--- Keep focus and the window position stable when the visible choices change.
-local function fitRows(rows)
-  if not window or rows == lastRows then return end
-  lastRows = rows
-  local ok, x, y, right, bottom = r.JS_Window_GetRect(window)
-  if ok then
-    local frame = math.abs(bottom - y) - gfx.h
-    r.JS_Window_Resize(window, right - x, height(rows) + frame)
-  end
 end
 
 -- Keep the focused Scripts window alive across //, including queued keystrokes.
 local scriptsMenu
 local function switchOverview()
   if not window or not r.JS_Window_IsWindow(window) then return false end
-  local ok, x, y, right, bottom = r.JS_Window_GetRect(window)
-  if not ok then return false end
   local width
   if scriptsMenu then
     title, entries, pageSize = scriptsMenu.title, scriptsMenu.entries, scriptsMenu.pageSize
@@ -328,10 +337,7 @@ local function switchOverview()
     width = columns * 320
   end
   local rows = math.ceil(menuRows(entries) / columns)
-  width = width + math.abs(right - x) - gfx.w
-  local h = height(rows) + math.abs(bottom - y) - gfx.h
-  r.JS_Window_Resize(window, width, h)
-  lastRows = rows
+  if not resize(rows, width) then return false end
   r.JS_Window_SetTitle(window, "REAPER which-key - " .. title)
   return true
 end
@@ -375,7 +381,7 @@ local function draw()
   local offset = page * pageSize
   local total = math.min(pageSize, #choices - offset)
   local rows = math.ceil(total / columns)
-  fitRows(rows)
+  if rows ~= lastRows then resize(rows) end
   local divider = numbered and 72 or 40
   if not picker then
     for _, entry in ipairs(choices) do
@@ -609,17 +615,17 @@ local function handle(key)
           r.defer(function() execute(entry) end)
           return true
         end
-        closeMenu()
-        if visual and entry.apply then
-          operate(entry.apply, visual.target, 1)
-          return true
-        end
         if entry.picker then
           -- Freeze the repeat count before digits take on their picker meaning.
           if digits ~= "" then prefix = count() end
           digits, history, page = "", {}, 0
           title, pickerCount = entry.label, entry.count
           return not start(entry.picker)
+        end
+        closeMenu()
+        if visual and entry.apply then
+          operate(entry.apply, visual.target, 1)
+          return true
         end
         run(entry)
         return true
@@ -631,13 +637,15 @@ end
 local function listen()
   if visual and visual.project ~= r.EnumProjects(-1) then gfx.quit(); return end
   local focused = (gfx.getchar(65537) & 2) ~= 0
-  if not focused and (hadFocus or r.time_precise() >= deadline) then
-    gfx.quit()
-    return
-  end
   if focused then
-    hadFocus = true
+    deadline = nil
     if handle(gfx.getchar()) then return end
+  else
+    -- Window resizing can briefly interrupt focus on macOS. Never consume
+    -- input while another window has focus, and dismiss on sustained blur.
+    local now = r.time_precise()
+    deadline = deadline or (now + 0.15)
+    if now >= deadline then gfx.quit(); return end
   end
   draw()
   r.defer(listen)
