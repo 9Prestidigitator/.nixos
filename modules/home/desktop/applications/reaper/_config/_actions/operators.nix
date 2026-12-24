@@ -106,12 +106,26 @@
   countMenu = whichKey "count" "Count" (motions.counted
     ++ map (op: (submenu op.key op.label (operatorEntries op)) // {operator = op.name;}) operators
     ++ [
+      {
+        key = ";";
+        label = "Repeat with count";
+        count = "absolute";
+        replay = true;
+      }
       ((submenu "z" "View" viewEntries) // {operator = "view";})
       ((submenu "v" "Visual selection" (visualEntries "v")) // {visual = "range";})
       ((submenu "V" "Visual loop" (visualEntries "V")) // {visual = "loop";})
       (submenu "t" "Tracks" trackEntries)
       (submenu "g" "Go to" goEntries)
     ]);
+  repeatScript = {
+    path = "User/which-key-repeat.lua";
+    commandId = "RS_which_key_repeat";
+    description = "Repeat last action or motion";
+    source = pkgs.writeText "which-key-repeat.lua" ''
+      assert(loadfile("${countMenu.source}"))("repeat")
+    '';
+  };
   countScripts = map (digit: {
     path = "User/count-${digit}.lua";
     commandId = "RS_count_${digit}";
@@ -156,5 +170,5 @@
       (action "B" "Toggle continuous scrolling" 41817)
     ];
 in {
-  inherit operators operatorMenus countScripts visual visualLoop view;
+  inherit operators operatorMenus countScripts repeatScript visual visualLoop view;
 }

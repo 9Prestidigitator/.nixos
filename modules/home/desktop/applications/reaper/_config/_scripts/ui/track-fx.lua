@@ -27,7 +27,7 @@ local function fxCandidates(items, kind)
       if r.TrackFX_GetOffline(track, index) then status = " [offline]"
       elseif not r.TrackFX_GetEnabled(track, index) then status = " [bypassed]" end
       if not item then
-        item = {label = fxLabel(name) .. (n > 1 and " #" .. n or ""), status = status, targets = {}}
+        item = {fxID = id, instance = n, label = fxLabel(name) .. (n > 1 and " #" .. n or ""), status = status, targets = {}}
         groups[id][n] = item
         items[#items + 1] = item
       elseif item.status ~= status then

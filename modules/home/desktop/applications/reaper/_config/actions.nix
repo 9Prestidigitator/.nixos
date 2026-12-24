@@ -7,6 +7,7 @@
 }: let
   bindings = import ./_actions/bindings.nix {inherit lib;};
   navigation = import ./_actions/navigation.nix {inherit lib pkgs;};
+  repetition = import ./_actions/repeat.nix {inherit lib pkgs navigation;};
   motions = import ./_actions/motions.nix {inherit lib bindings navigation;};
   inherit
     (import ./_actions/which-key.nix {
@@ -22,7 +23,7 @@
   midiMenus = import ./_actions/midi.nix {inherit bindings whichKey reaperActions;};
   editing = import ./_actions/operators.nix {inherit lib pkgs bindings motions menus whichKey operatorMenu;};
   keys = import ./_actions/shortcuts.nix {
-    inherit lib reaperActions menus midiMenus motions editing;
+    inherit lib reaperActions menus midiMenus motions editing repetition;
   };
   globalMenu = whichKey "global" "All shortcuts" keys.globalEntries;
 in {
@@ -36,7 +37,9 @@ in {
       editing.operatorMenus
       ++ editing.countScripts
       ++ builtins.attrValues midiMenus
-      ++ navigation.scripts
+      ++ repetition.scripts
+      ++ keys.directScripts
+      ++ [editing.repeatScript]
       ++ [
         globalMenu
         menus.scriptsMenu
