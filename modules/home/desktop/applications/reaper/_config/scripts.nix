@@ -15,7 +15,7 @@
   in {
     path = "User/${name}.lua";
     commandId = "RS_${name}";
-    description = "Toggle ${lib.optionalString exclusive "exclusive "}${mode} on active track";
+    description = "Toggle ${lib.optionalString exclusive "exclusive "}${mode} on selected visible tracks";
     source = pkgs.writeText "${name}.lua" ''
       ${trackPrelude}
       local mode, exclusive = "${mode}", ${lib.boolToString exclusive}
@@ -161,6 +161,12 @@ in {
       source = pkgs.writeText "zoom-center.lua" (builtins.readFile ./_scripts/ui/zoom-center.lua);
     }
     {
+      path = "User/split-at-playhead.lua";
+      commandId = "RS_split_at_playhead";
+      description = "Split items at playhead on selected tracks";
+      source = pkgs.writeText "split-at-playhead.lua" (trackPrelude + builtins.readFile ./_scripts/items/split-at-playhead.lua);
+    }
+    {
       path = "User/insert-midi.lua";
       commandId = "RS_insert_midi";
       description = "Insert MIDI items on selected tracks";
@@ -169,7 +175,7 @@ in {
     {
       path = "User/edit-midi-at-cursor.lua";
       commandId = "RS_edit_midi_at_cursor";
-      description = "Open MIDI item at edit cursor on current track";
+      description = "Open MIDI items at edit cursor on selected tracks";
       source = pkgs.writeText "edit-midi-at-cursor.lua" ''
         ${itemAtCursor}
         openItem(r.GetCursorPosition(), 40153, true)
@@ -178,7 +184,7 @@ in {
     {
       path = "User/item-properties-at-playhead.lua";
       commandId = "RS_item_properties_at_playhead";
-      description = "Open item properties at playhead on active track";
+      description = "Open item properties at playhead on selected visible tracks";
       source = pkgs.writeText "item-properties-at-playhead.lua" ''
         ${itemAtCursor}
         local position = (r.GetPlayState() & 1) ~= 0 and r.GetPlayPosition() or r.GetCursorPosition()
@@ -196,9 +202,8 @@ in {
       commandId = "RS_open_track_fx";
       description = "Open FX chains on selected tracks";
       source = pkgs.writeText "open-track-fx.lua" ''
-        for i = 0, reaper.CountSelectedTracks(0) - 1 do
-          reaper.TrackFX_Show(reaper.GetSelectedTrack(0, i), 0, 1)
-        end
+        ${trackPrelude}
+        for _, track in ipairs(selectedVisibleTracks()) do r.TrackFX_Show(track, 0, 1) end
       '';
     }
     {

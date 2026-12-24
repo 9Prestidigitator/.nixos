@@ -12,8 +12,8 @@ local function fxCandidates(items, kind)
   end
   -- Match the nth instance of each plugin, even when chains differ in order.
   local groups = {}
-  for i = 0, r.CountSelectedTracks(0) - 1 do
-    local track = r.GetSelectedTrack(0, i)
+  local tracks = selectedVisibleTracks()
+  for _, track in ipairs(tracks) do
     local seen = {}
     for index = 0, r.TrackFX_GetCount(track) - 1 do
       local _, name = r.TrackFX_GetFXName(track, index, "")
@@ -36,7 +36,7 @@ local function fxCandidates(items, kind)
       table.insert(item.targets, {track = track, index = index, guid = r.TrackFX_GetFXGUID(track, index)})
     end
   end
-  if r.CountSelectedTracks(0) > 1 then
+  if #tracks > 1 then
     for _, item in ipairs(items) do
       local n = #item.targets
       item.status = n .. (n == 1 and " track" or " tracks") .. item.status
@@ -45,7 +45,7 @@ local function fxCandidates(items, kind)
 end
 
 local function validFX(target)
-  return r.ValidatePtr2(0, target.track, "MediaTrack*") and r.IsTrackSelected(target.track)
+  return r.ValidatePtr2(0, target.track, "MediaTrack*") and r.IsTrackSelected(target.track) and visibleTrack(target.track)
     and r.TrackFX_GetFXGUID(target.track, target.index) == target.guid
 end
 
@@ -76,12 +76,12 @@ local function applyFX(item, kind)
 end
 
 local function addFX(entry)
-  local total = r.CountSelectedTracks(0)
-  if total == 0 then return r.ShowMessageBox("Select a track first.", title, 0) end
+  local tracks = selectedVisibleTracks()
+  if #tracks == 0 then return r.ShowMessageBox("Select a track first.", title, 0) end
   local failed = 0
   r.Undo_BeginBlock2(0)
-  for i = 0, total - 1 do
-    if r.TrackFX_AddByName(r.GetSelectedTrack(0, i), entry.fx, false, -1) < 0 then failed = failed + 1 end
+  for _, track in ipairs(tracks) do
+    if r.TrackFX_AddByName(track, entry.fx, false, -1) < 0 then failed = failed + 1 end
   end
   r.Undo_EndBlock2(0, "Add " .. entry.label, -1)
   if failed > 0 then r.ShowMessageBox("Could not add " .. entry.fx .. " on " .. failed .. " track(s).", title, 0) end
