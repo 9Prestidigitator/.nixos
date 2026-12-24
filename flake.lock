@@ -478,11 +478,11 @@
         "scenefx": "scenefx"
       },
       "locked": {
-        "lastModified": 1797986947,
-        "narHash": "sha256-eMcestJr6Jetbsd0wtJa7ccBYDlRPXpOEWbkrtVcynY=",
+        "lastModified": 1798016248,
+        "narHash": "sha256-St/fpkVXn9XHrEY2zEbB5I40BjkKba+6a56ghsLMaXA=",
         "owner": "mangowm",
         "repo": "mango",
-        "rev": "becb5ef94976566aacf34bf4d2780b27dc852e73",
+        "rev": "a1b6ffad602decd05ee7b7766db748575df64c5c",
         "type": "github"
       },
       "original": {
@@ -812,11 +812,11 @@
         "systems": "systems_5"
       },
       "locked": {
-        "lastModified": 1797829393,
-        "narHash": "sha256-S1AsH5c3DQ6MTCkF6VePAXRn0fDFB5+YDQF6OhCKKh4=",
+        "lastModified": 1798004520,
+        "narHash": "sha256-JNxKcFT2REGKuuyZoIXrXFUugr9psZPJNHWZvH1me8M=",
         "owner": "Infinidoge",
         "repo": "nix-minecraft",
-        "rev": "ff5bf8caeb04d127c89c1a3c1bf341606ae146cd",
+        "rev": "5173b86d04dcc9981a23f59cad1d3711cbb0478e",
         "type": "github"
       },
       "original": {
@@ -837,11 +837,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1797920637,
-        "narHash": "sha256-4kri65ZgsX8Wp5iRnjYHznVjTUBKVBF+gogCP73jnDs=",
+        "lastModified": 1798070123,
+        "narHash": "sha256-sAzDQv2h1guw85XRXVZq0VMtCC65iaqgbhRKyJDneOw=",
         "owner": "4evy",
         "repo": "nixcord",
-        "rev": "f2e8f17b944720b4637243f47aa2aaf46a2041c8",
+        "rev": "01b008dc6933ee3bccb5a9624ac7027ac3494ff3",
         "type": "github"
       },
       "original": {
@@ -997,11 +997,11 @@
         "nixpkgs": "nixpkgs_4"
       },
       "locked": {
-        "lastModified": 1797880384,
-        "narHash": "sha256-tZXP8XZSMiMuZqwcfOG624w2TnzwPvjw+XQy3TlAx2c=",
+        "lastModified": 1798055841,
+        "narHash": "sha256-c+3yjhxg5x+2JQBXE4Iz2HrZV2U8PI1Nuhxj9/R/6bI=",
         "owner": "noctalia-dev",
         "repo": "noctalia",
-        "rev": "454e206ebf0303e69e9ad491cd95cf00dbd01055",
+        "rev": "aced0db29aff5f6c9f6e85b68bce336e786ffbc9",
         "type": "github"
       },
       "original": {
@@ -1842,11 +1842,11 @@
         "yabridge": "yabridge"
       },
       "locked": {
-        "lastModified": 1797991784,
-        "narHash": "sha256-mHhmzv1XkB5CG642ErAPKFvj6lXObLQklqy8p4HWlGQ=",
+        "lastModified": 1798061789,
+        "narHash": "sha256-ADP7jNUwgd06bma6SxWK2ybjGjyePqCrOd6JNYBp9gU=",
         "owner": "9Prestidigitator",
         "repo": "yabridge-flake",
-        "rev": "3e378395062adc12d30de2bbc20ff6ffd0416a24",
+        "rev": "1b5f61bb3c48a8e656425658c2c4c6949ea7d2a9",
         "type": "github"
       },
       "original": {
