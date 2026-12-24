@@ -47,6 +47,7 @@
         else "nil"
       }
       ${lib.optionalString isMidi "if not midiEditor then return end"}
+      local repetition = dofile("${../_scripts/ui/repeat.lua}")
       local title = ${lib.generators.toLua {} title}
       local fontFace = ${lib.generators.toLua {} font}
       local entries = ${lib.generators.toLua {} (sortBindings entries)}

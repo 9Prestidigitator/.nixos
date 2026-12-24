@@ -5,6 +5,7 @@
   midiMenus,
   motions,
   editing,
+  repetition,
 }: let
   inherit (editing) operators operatorMenus countScripts visual visualLoop view;
   inherit (menus) scriptsMenu trackTemplates items plugins record goTo;
@@ -12,7 +13,7 @@
   bind = key: label: command: {inherit key label command;};
   menu = key: script: bind key ("+ " + lib.removePrefix "Which-key: " script.description) "_${script.commandId}";
   counts = lib.imap1 (n: script: bind (toString n) "+ Count" "_${script.commandId}") countScripts;
-  main =
+  main = map repetition.wrap (
     motions.normal
     ++ lib.zipListsWith (op: script: menu op.key script) operators operatorMenus
     ++ [
@@ -26,6 +27,7 @@
       (menu "V" visualLoop)
       (menu "z" view)
 
+      (bind ";" "Repeat last action or motion" "_RS_which_key_repeat")
       (bind "S" "Select track items" "_RS_select_track_items")
       (bind "Esc" "Clear selection" "_RS_clear_selection")
       (bind "C-Esc" "Reset selections" "_RS_reset_selection")
@@ -60,7 +62,8 @@
         actionName = "Toggle Notes Lock";
         scope = "global";
       })
-    ];
+    ]
+  );
 
   shortcut = key:
     if lib.hasPrefix "C-" key
@@ -81,6 +84,10 @@
         key
       } or key;
 in {
+  # Aliases such as 0 and ^ share the same REAPER action.
+  directScripts = builtins.attrValues (lib.listToAttrs
+    (map (entry: lib.nameValuePair entry.command entry.script)
+      (builtins.filter (entry: entry ? script) main)));
   globalEntries =
     map (entry: {
       inherit (entry) key label;

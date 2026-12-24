@@ -178,6 +178,20 @@ local function choose(item)
 end
 
 local function execute(entry)
+  if entry.trackGUID or entry.fxKind then
+    local kind = entry.fxKind or "tracks"
+    for _, item in ipairs(candidates(kind)) do
+      if entry.trackGUID and r.GetTrackGUID(item.track) == entry.trackGUID then return centerTrack(item.track) end
+      if entry.fxKind and item.fxID == entry.fxID and item.instance == tonumber(entry.instance) then
+        return applyFX(item, kind)
+      end
+    end
+    return false
+  end
+  if entry.visualMode then
+    local selection = beginVisual(entry.visualMode)
+    return selection.move(entry, count(), entry.objectMenu, prefix ~= nil)
+  end
   if entry.motion then return operate(operator, entry, count(), prefix ~= nil or digits ~= "") end
 
   if entry.restore then
@@ -227,6 +241,7 @@ local function execute(entry)
       end
     else
       reaper.ShowMessageBox("Action not found: " .. entry.label, title, 0)
+      return false
     end
     return
   end
@@ -238,13 +253,13 @@ local function execute(entry)
     reaper.Main_openProject(path)
   else
     reaper.ShowMessageBox("Template not found:\n" .. path, title, 0)
+    return false
   end
 end
 
-local function run(entry)
-  local n = count()
+local function perform(entry, n)
   if entry.count ~= "repeat" or n == 1 then return execute(entry) end
-  if n > 100 and r.ShowMessageBox("Repeat " .. entry.label .. " " .. n .. " times?", title, 4) ~= 6 then return end
+  if n > 100 and r.ShowMessageBox("Repeat " .. entry.label .. " " .. n .. " times?", title, 4) ~= 6 then return false end
   r.Undo_BeginBlock2(0)
   r.PreventUIRefresh(1)
   local ok, err = pcall(function()
@@ -253,7 +268,29 @@ local function run(entry)
   r.PreventUIRefresh(-1)
   r.Undo_EndBlock2(0, entry.label .. " ×" .. n, -1)
   r.UpdateArrange()
-  if not ok then r.ShowMessageBox(err, title, 0) end
+  if not ok then r.ShowMessageBox(err, title, 0); return false end
+end
+
+local function run(entry)
+  local n, counted = count(), prefix ~= nil or digits ~= ""
+  if entry.replay then
+    local saved, op, amount = repetition.recall()
+    if not saved then return end
+    operator = op
+    if not counted then n, counted = amount or 1, amount ~= nil end
+    prefix, digits = counted and n or nil, ""
+    entry = saved
+  end
+  if perform(entry, n) ~= false and not midiEditor then
+    repetition.save(entry, operator, n, counted)
+  end
+end
+
+-- Reuse the count dispatcher and its operator engine without opening a window.
+if initialCount == "repeat" then
+  digits = ""
+  run({replay = true})
+  return
 end
 
 local function menuRows(menu)
@@ -484,9 +521,17 @@ local function overview(key)
   end
 end
 
+local lastVisual
+local function rememberVisual()
+  if lastVisual then
+    repetition.save(lastVisual.entry, nil, lastVisual.count, lastVisual.counted)
+  end
+end
+
 local function handle(key)
   if shortcutKey then return overview(key) end
   if key == -1 or key == 27 or (visual and (key == 13 or key == finishKey)) then
+    if visual and (key == 13 or key == finishKey) then rememberVisual() end
     closeMenu()
     return true
   end
@@ -573,6 +618,11 @@ local function handle(key)
         run(item)
       else
         choose(item)
+        if picker == "tracks" then
+          repetition.save({label = item.label, trackGUID = r.GetTrackGUID(item.track)})
+        elseif item.fxID then
+          repetition.save({label = item.label, fxKind = picker, fxID = item.fxID, instance = item.instance})
+        end
       end
       return true
     elseif #matches > 1 then
@@ -602,8 +652,12 @@ local function handle(key)
           return
         end
         if visual and entry.motion then
-          visual.move(entry, count(), history[1] and history[1].objectMenu, prefix ~= nil or digits ~= "")
-          if visual.exitAfterMotion then closeMenu(); return true end
+          local counted = prefix ~= nil or digits ~= ""
+          local object = history[1] and history[1].objectMenu
+          visual.move(entry, count(), object, counted)
+          entry.visualMode, entry.objectMenu = visual.target.motion, object
+          lastVisual = {entry = entry, count = count(), counted = counted}
+          if visual.exitAfterMotion then rememberVisual(); closeMenu(); return true end
           if #history > 0 then entries, history = history[1].entries, {} end
           digits, prefix, page = "", nil, 0
           return
@@ -624,7 +678,7 @@ local function handle(key)
         end
         closeMenu()
         if visual and entry.apply then
-          operate(entry.apply, visual.target, 1)
+          if operate(entry.apply, visual.target, 1) ~= false then repetition.save(visual.target, entry.apply) end
           return true
         end
         run(entry)

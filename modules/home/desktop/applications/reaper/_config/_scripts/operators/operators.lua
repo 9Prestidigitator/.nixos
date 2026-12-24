@@ -139,7 +139,7 @@ local function trackOperation(operator, targets)
     local message = #targets == 1
       and ("Cut track %d? It has media, FX or automation."):format(first + 1)
       or ("Cut %d tracks?\n\n%d have media, FX or automation."):format(#targets, occupied)
-    if r.ShowMessageBox(message, "Confirm track cut", 4) ~= 6 then return end
+    if r.ShowMessageBox(message, "Confirm track cut", 4) ~= 6 then return false end
   end
 
   r.Undo_BeginBlock2(0)
