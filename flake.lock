@@ -509,11 +509,11 @@
         "pulse-visualizer": "pulse-visualizer"
       },
       "locked": {
-        "lastModified": 1797838612,
-        "narHash": "sha256-HgsCUjrwkdiR0pbsMSIBK0/Qv4wq++ZvIRkqYa1sf5k=",
+        "lastModified": 1798597300,
+        "narHash": "sha256-xkxEscFwKO5rJCPkIbcNJUh+JuxiDhP4M2WusAdQ55k=",
         "owner": "9Prestidigitator",
         "repo": "maxpkgs",
-        "rev": "2555a45dcb9bbccc18e81827582955ba8b7501cf",
+        "rev": "7c5868ace0973f0dab066dc85e3f6daf24e1a099",
         "type": "github"
       },
       "original": {
